@@ -1,0 +1,16 @@
+{
+  "name": "gostop-multi-server",
+  "version": "1.0.0",
+  "description": "친구들과 여러 기기에서 즐기는 실시간 멀티플레이 맞고·고스톱 중계 서버",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

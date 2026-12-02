@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>맞고 · 고스톱 온라인 멀티플레이</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #072417; color: #f4f1ea;
+    }
+    .serif-kr { font-family: 'Noto Serif KR', serif; }
+    .felt-bg {
+      background-color: #0d3d28;
+      background-image:
+        radial-gradient(ellipse at 50% 45%, rgba(28, 118, 76, 0.55) 0%, rgba(10, 52, 34, 0.85) 65%, rgba(5, 28, 18, 0.98) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 4px);
+    }
+    .hwatu-card {
+      position: relative; border-radius: 6px; background: #fcf7eb;
+      border: 2px solid #b71c1c;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.4);
+      overflow: hidden;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease;
+      flex-shrink: 0;
+    }
+    .hwatu-card svg { width: 100%; height: 100%; display: block; }
+    .hwatu-back {
+      background: linear-gradient(135deg, #a61c1c 0%, #7d1111 50%, #5c0a0a 100%);
+      border: 2px solid #e5b8b8;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 0 0 2px #8e1515;
+    }
+    .hand-card { width: clamp(44px, 7.8vw, 70px); height: clamp(68px, 12.2vw, 108px); cursor: pointer; }
+    .hand-card:hover:not(.disabled) { transform: translateY(-10px) scale(1.05); box-shadow: 0 10px 20px rgba(0,0,0,0.6); z-index: 20; }
+    .hand-card.matchable:not(.disabled) { box-shadow: 0 0 0 2px #e5c158, 0 0 14px rgba(229, 193, 88, 0.65), 0 4px 10px rgba(0,0,0,0.5); }
+    .hand-card.bomb-ready:not(.disabled) { box-shadow: 0 0 0 2.5px #ff5252, 0 0 16px rgba(255, 82, 82, 0.85), 0 4px 10px rgba(0,0,0,0.5); }
+    .hand-card.disabled { cursor: default; filter: brightness(0.88); }
+    .floor-card { width: clamp(40px, 6.8vw, 60px); height: clamp(62px, 10.6vw, 94px); }
+    .floor-stack { position: relative; display: inline-flex; align-items: center; padding: 3px; border-radius: 8px; transition: background 0.2s, box-shadow 0.2s; }
+    .floor-stack.highlight-match { background: rgba(229, 193, 88, 0.22); box-shadow: 0 0 0 2px #e5c158, 0 0 16px rgba(229, 193, 88, 0.45); }
+    .mini-card { width: clamp(24px, 3.2vw, 34px); height: clamp(38px, 5vw, 52px); border-width: 1.5px; border-radius: 4px; }
+    .opp-card { width: clamp(18px, 2.6vw, 26px); height: clamp(28px, 4vw, 40px); border-width: 1.5px; border-radius: 3px; }
+    .card-badge { position: absolute; top: 2px; left: 2px; background: rgba(15, 15, 18, 0.82); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; padding: 2px 3.5px; border-radius: 3px; pointer-events: none; z-index: 4; }
+    .card-type-badge { position: absolute; bottom: 2px; right: 2px; font-size: 8.5px; font-weight: 900; line-height: 1; padding: 2px 3px; border-radius: 3px; pointer-events: none; z-index: 4; }
+    .hide-hints .card-badge, .hide-hints .card-type-badge { display: none; }
+    .mini-card .card-badge, .mini-card .card-type-badge { font-size: 6.5px; padding: 1px 2px; }
+    @keyframes calloutPop {
+      0% { transform: scale(0.4) rotate(-6deg); opacity: 0; }
+      20% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+      35% { transform: scale(1) rotate(0deg); opacity: 1; }
+      80% { transform: scale(1) translateY(0); opacity: 1; }
+      100% { transform: scale(1.15) translateY(-16px); opacity: 0; }
+    }
+    .callout-anim { animation: calloutPop 1.45s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+    .thin-scroll::-webkit-scrollbar { height: 4px; width: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.15); }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(229, 193, 88, 0.4); border-radius: 99px; }
+    .gold-border { border: 1px solid rgba(229, 193, 88, 0.35); }
+    .panel-glass { background: rgba(6, 25, 16, 0.62); backdrop-filter: blur(6px); }
+  </style>
+</head>
+<body class="felt-bg flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between px-3 py-1.5 bg-black/45 border-b border-amber-400/25 shrink-0 gap-2 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-gradient-to-br from-red-700 to-red-900 border border-amber-300/70 flex items-center justify-center shadow shrink-0">
+        <span class="serif-kr text-amber-200 font-black text-sm">光</span>
+      </div>
+      <div class="leading-tight truncate">
+        <h1 class="serif-kr text-sm sm:text-base font-black text-amber-200 tracking-wide truncate">맞고 · 고스톱 온라인</h1>
+        <div class="flex items-center gap-1.5 text-[10px] sm:text-xs text-emerald-200/80">
+          <span id="conn-badge" class="text-amber-300">연결 중...</span>
+          <span class="opacity-40">•</span>
+          <span id="room-label">대기실</span>
+          <span id="nagari-badge" class="hidden px-1.5 py-0.2 bg-rose-600 text-white rounded font-bold text-[10px]">나가리 x2</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-hints" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">패 힌트: ON</button>
+      <button id="btn-sound" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">🔊 소리</button>
+      <button id="btn-rules" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">족보</button>
+    </div>
+  </header>
+
+  <!-- Screen 1: Connect / Create / Join -->
+  <section id="screen-home" class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#102b1e]/95 border-2 border-amber-400/50 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="text-center">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold mb-2">실시간 멀티플레이 (2~5명)</div>
+        <h2 class="serif-kr text-2xl font-black text-amber-200">친구들과 함께 치기</h2>
+        <p class="text-xs text-emerald-200/80 mt-1">각자 스마트폰·PC에서 방 코드로 입장하세요</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-amber-200 mb-1">내 닉네임</label>
+        <input id="inp-nickname" type="text" maxlength="10" placeholder="예: 철수" value="플레이어"
+          class="w-full bg-black/40 border border-amber-400/40 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-300" />
+      </div>
+
+      <button id="btn-create-room" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-black text-sm shadow-lg transition">
+        새 방 만들기 (방 코드 생성)
+      </button>
+
+      <div class="relative flex items-center py-1">
+        <div class="flex-grow border-t border-white/15"></div>
+        <span class="shrink mx-3 text-xs text-emerald-200/60">또는 방 코드로 입장</span>
+        <div class="flex-grow border-t border-white/15"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="inp-room-code" type="text" maxlength="4" inputmode="numeric" placeholder="4자리 코드"
+          class="flex-1 bg-black/40 border border-amber-400/40 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono tracking-widest text-white focus:outline-none focus:border-amber-300" />
+        <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm border border-amber-300/40 transition">
+          입장
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2: Lobby -->
+  <section id="screen-lobby" class="hidden flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#102b1e]/95 border-2 border-amber-400/50 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-xs text-emerald-200/80">친구들에게 아래 방 코드를 알려주세요</div>
+        <div id="lobby-code" class="serif-kr text-4xl font-black text-amber-300 tracking-[0.25em] mt-1 bg-black/40 py-2 rounded-xl border border-amber-400/35">0000</div>
+        <div id="lobby-mode-hint" class="text-xs text-amber-200/85 mt-2">2인 맞고 / 3인 고스톱 / 4~5인 로테이션 자동 적용</div>
+      </div>
+
+      <div id="lobby-players" class="space-y-2"></div>
+
+      <div id="lobby-host-controls" class="hidden space-y-2 pt-2">
+        <button id="btn-add-ai" class="w-full py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 font-bold text-xs transition">
+          + 컴퓨터(AI) 추가하기
+        </button>
+        <button id="btn-start-match" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-black text-sm shadow-lg transition">
+          게임 시작하기
+        </button>
+      </div>
+      <div id="lobby-guest-msg" class="hidden text-center text-xs text-emerald-200/80 py-2">
+        방장이 게임을 시작하기를 기다리는 중...
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3: Game Table -->
+  <main id="screen-game" class="hidden flex-1 flex-col justify-between p-2 sm:p-3 gap-1.5 sm:gap-2 min-h-0 relative overflow-hidden">
+    <section id="resting-bar" class="hidden panel-glass border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 flex-wrap"></section>
+    <section id="opponents-area" class="grid grid-cols-1 gap-1.5 shrink-0"></section>
+
+    <section class="flex-1 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 min-h-0 relative px-1">
+      <div id="status-banner" class="absolute top-0 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-black/60 border border-amber-300/35 text-[11px] sm:text-xs text-amber-100 font-medium z-10 whitespace-nowrap shadow">
+        게임 진행 중
+      </div>
+
+      <div class="flex sm:flex-col items-center justify-center gap-2.5 shrink-0 pt-5 sm:pt-0">
+        <div class="relative flex flex-col items-center">
+          <div id="deck-pile" class="hwatu-card hwatu-back floor-card flex flex-col items-center justify-center relative">
+            <div class="w-6 h-6 rounded-full border border-amber-200/50 flex items-center justify-center bg-red-950/60">
+              <span class="serif-kr text-amber-200/90 text-xs font-bold">花</span>
+            </div>
+            <span id="deck-count" class="mt-1 text-[10px] font-black text-amber-200 bg-black/50 px-1.5 py-0.5 rounded-full">20장</span>
+          </div>
+          <span class="text-[10px] text-emerald-200/75 mt-0.5 font-medium">더미</span>
+        </div>
+        <div id="flip-slot" class="hidden flex-col items-center">
+          <div id="flip-card-wrap"></div>
+          <span class="text-[10px] text-amber-300 font-bold mt-0.5">뒤집은 패</span>
+        </div>
+      </div>
+
+      <div id="floor-area" class="flex-1 w-full h-full max-h-[240px] flex flex-wrap items-center justify-center content-center gap-1.5 sm:gap-2.5 overflow-y-auto thin-scroll p-2 pt-6 sm:pt-4"></div>
+    </section>
+
+    <section class="panel-glass gold-border rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5 shrink-0">
+      <div id="player-captured" class="grid grid-cols-4 gap-1.5 text-[10px]"></div>
+      <div class="flex items-center justify-between gap-2 flex-wrap border-t border-white/10 pt-1.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="player-turn-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500/30"></div>
+          <span id="player-name" class="font-bold text-xs sm:text-sm text-white">나</span>
+          <span id="player-money" class="text-[11px] sm:text-xs font-mono text-amber-300 bg-black/35 px-1.5 py-0.5 rounded">₩100,000</span>
+          <span id="player-score-pill" class="px-2.5 py-0.5 rounded-full bg-amber-500 text-emerald-950 font-black text-xs shadow">0점</span>
+          <span id="player-go-badge" class="hidden px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]"></span>
+          <span id="player-shake-badge" class="hidden px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold text-[10px]"></span>
+          <button id="btn-gukjin-toggle" class="hidden px-2 py-0.5 rounded bg-amber-600/90 hover:bg-amber-500 text-white font-bold text-[10px] transition">국진: 쌍피</button>
+        </div>
+        <div id="player-combo-tags" class="flex items-center gap-1 flex-wrap text-[10px]"></div>
+      </div>
+      <div id="player-hand" class="flex items-end justify-center gap-1 sm:gap-1.5 pt-2 pb-0.5 overflow-x-auto thin-scroll min-h-[82px] sm:min-h-[114px]"></div>
+    </section>
+
+    <div id="callout-layer" class="pointer-events-none fixed inset-0 flex items-center justify-center z-40"></div>
+  </main>
+
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div id="modal-box" class="bg-[#102b1e] border-2 border-amber-400/60 rounded-2xl max-w-md w-full p-5 shadow-2xl text-amber-50 max-h-[90vh] overflow-y-auto thin-scroll"></div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/85 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-medium shadow-xl opacity-0 transition-opacity duration-200 z-50 whitespace-nowrap"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  class SoundFX {
+    constructor() { this.ctx = null; this.muted = false; }
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    play(kind) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (kind === 'slap') {
+        const dur = 0.06, bufSize = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
+        const noise = ctx.createBufferSource(); noise.buffer = buf;
+        const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1800;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.4, now); g.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        noise.connect(filter).connect(g).connect(ctx.destination); noise.start(now);
+      } else if (kind === 'capture') {
+        [523.25, 659.25].forEach((f, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.setValueAtTime(f, now + i * 0.06);
+          g.gain.setValueAtTime(0.16, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.06 + 0.16);
+          o.connect(g).connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.17);
+        });
+      } else if (kind === 'special' || kind === 'win') {
+        [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.06);
+          g.gain.setValueAtTime(0.2, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.06 + 0.25);
+          o.connect(g).connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.26);
+        });
+      } else if (kind === 'go') {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(196, now); o.frequency.exponentialRampToValueAtTime(392, now + 0.18);
+        g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.005, now + 0.26);
+        o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.27);
+      }
+    }
+  }
+  const sfx = new SoundFX();
+
+  const MONTH_NAMES = ['', '송학', '매조', '벚꽃', '흑싸리', '난초', '모란', '홍싸리', '공산', '국진', '단풍', '오동', '비'];
+
+  function renderRibbonSVG(ribbon) {
+    if (ribbon === 'hong') return `<path d="M12,18 Q28,12 48,22 L44,44 Q26,36 10,42 Z" fill="#d32f2f" stroke="#7f0000" stroke-width="1.2"/><text x="29" y="32" text-anchor="middle" fill="#fff59d" font-size="9" font-weight="900" font-family="serif">홍단</text>`;
+    if (ribbon === 'cheong') return `<path d="M12,18 Q28,12 48,22 L44,44 Q26,36 10,42 Z" fill="#1565c0" stroke="#0d3c75" stroke-width="1.2"/><text x="29" y="32" text-anchor="middle" fill="#e3f2fd" font-size="9" font-weight="900" font-family="serif">청단</text>`;
+    if (ribbon === 'cho') return `<path d="M12,20 Q28,14 48,24 L44,44 Q26,36 10,42 Z" fill="#e53935" stroke="#8e0000" stroke-width="1.2"/><line x1="16" y1="26" x2="42" y2="30" stroke="#ffcdd2" stroke-width="1" stroke-dasharray="3 2"/><line x1="14" y1="34" x2="40" y2="38" stroke="#ffcdd2" stroke-width="1" stroke-dasharray="3 2"/>`;
+    if (ribbon === 'rain') return `<path d="M16,14 L44,20 L40,44 L12,38 Z" fill="#c62828" stroke="#5d0000" stroke-width="1.2"/><path d="M18,24 L40,29 M16,32 L38,37" stroke="#ffebee" stroke-width="1.2"/>`;
+    return '';
+  }
+
+  function renderGwangStamp(isRain = false) {
+    return `<circle cx="48" cy="14" r="9.5" fill="${isRain ? '#37474f' : '#c62828'}" stroke="#ffd54f" stroke-width="1.4"/><text x="48" y="17.5" text-anchor="middle" fill="#ffe082" font-size="10.5" font-weight="900" font-family="serif">光</text>`;
+  }
+
+  function getCardSVG(card) {
+    if (card.dummy) {
+      return `<svg viewBox="0 0 60 94" xmlns="http://www.w3.org/2000/svg"><rect width="60" height="94" fill="#263238"/><rect x="4" y="4" width="52" height="86" rx="4" fill="none" stroke="#ff7043" stroke-width="2" stroke-dasharray="4 3"/><text x="30" y="42" text-anchor="middle" fill="#ffab91" font-size="12" font-weight="900">폭탄</text><text x="30" y="58" text-anchor="middle" fill="#cfd8dc" font-size="9" font-weight="700">패스권</text></svg>`;
+    }
+    let bg = '#fcf7eb', art = '';
+    const m = card.month;
+    switch (m) {
+      case 1:
+        bg = '#fff9ec'; art += `<path d="M14,94 L22,56 L16,42" stroke="#4e342e" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="14" cy="40" r="14" fill="#1b5e20"/><circle cx="30" cy="44" r="12" fill="#2e7d32"/><circle cx="46" cy="48" r="11" fill="#1b5e20"/>`;
+        if (card.type === 'gwang') { art = `<rect width="60" height="36" fill="#ffecb3"/><circle cx="18" cy="18" r="12" fill="#d32f2f"/>` + art + `<ellipse cx="36" cy="68" rx="11" ry="7" fill="#fff" stroke="#212121" stroke-width="1.2"/><circle cx="30" cy="49" r="3" fill="#fff" stroke="#212121" stroke-width="1"/><circle cx="30" cy="47.5" r="1.4" fill="#d32f2f"/>` + renderGwangStamp(); }
+        else if (card.type === 'ddi') art += renderRibbonSVG('hong');
+        break;
+      case 2:
+        bg = '#fff8f6'; art += `<path d="M4,86 Q28,60 54,28 M24,62 Q42,64 56,54" stroke="#4e342e" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+        [[16,66],[30,48],[44,34],[48,56],[22,38]].forEach(([x,y]) => { art += `<circle cx="${x}" cy="${y}" r="5.5" fill="#e91e63"/><circle cx="${x}" cy="${y}" r="2" fill="#fff59d"/>`; });
+        if (card.type === 'yeol') art += `<ellipse cx="26" cy="24" rx="11" ry="6.5" fill="#7cb342" stroke="#33691e" stroke-width="1.2"/><circle cx="17" cy="21" r="4.5" fill="#9ccc65" stroke="#33691e" stroke-width="1"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('hong');
+        break;
+      case 3:
+        bg = '#fff0f5'; art += `<path d="M6,10 Q30,28 54,12" stroke="#5d4037" stroke-width="3.5" fill="none"/>`;
+        [[14,22],[28,16],[44,24],[20,38],[40,36],[30,48]].forEach(([x,y]) => { art += `<circle cx="${x}" cy="${y}" r="7" fill="#f48fb1"/><circle cx="${x}" cy="${y}" r="2.2" fill="#ad1457"/>`; });
+        if (card.type === 'gwang') art += `<rect x="4" y="56" width="52" height="36" fill="#d32f2f"/><rect x="4" y="56" width="52" height="8" fill="#1565c0"/><rect x="4" y="64" width="52" height="8" fill="#fff"/><circle cx="30" cy="78" r="7" fill="#ffd54f" stroke="#b71c1c" stroke-width="1.5"/>` + renderGwangStamp();
+        else if (card.type === 'ddi') art += renderRibbonSVG('hong');
+        break;
+      case 4:
+        bg = '#f9f6ee';
+        [12,26,42,52].forEach((x, idx) => { const h = 44 + (idx%2)*20; art += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#212121" stroke-width="2"/>`; for (let y=10;y<h;y+=9) art += `<ellipse cx="${x-3}" cy="${y}" rx="4" ry="2.6" fill="#263238"/><ellipse cx="${x+3}" cy="${y+3}" rx="4" ry="2.6" fill="#37474f"/>`; });
+        if (card.type === 'yeol') art += `<path d="M12,68 Q28,54 46,66 Q30,74 12,68 Z" fill="#d84315" stroke="#4e342e" stroke-width="1.2"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cho');
+        break;
+      case 5:
+        bg = '#f6fbf6'; art += `<path d="M12,94 Q16,45 8,16 M22,94 Q28,48 26,18 M38,94 Q34,52 46,20" stroke="#1b5e20" stroke-width="4" fill="none"/>`;
+        [[14,22],[32,16],[48,26]].forEach(([x,y]) => { art += `<ellipse cx="${x}" cy="${y}" rx="6" ry="8" fill="#5e35b1"/><circle cx="${x}" cy="${y}" r="2" fill="#ffd54f"/>`; });
+        if (card.type === 'yeol') art += `<rect x="0" y="68" width="60" height="26" fill="#1e88e5" opacity="0.65"/><polygon points="0,66 36,56 42,66 6,78" fill="#8d6e63" stroke="#4e342e" stroke-width="1.2"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cho');
+        break;
+      case 6:
+        bg = '#fff7f5'; art += `<circle cx="24" cy="68" r="16" fill="#d32f2f"/><circle cx="24" cy="68" r="10" fill="#ef5350"/><circle cx="44" cy="76" r="12" fill="#c62828"/>`;
+        if (card.type === 'yeol') art += `<ellipse cx="22" cy="24" rx="10" ry="7" fill="#ffca28" stroke="#e65100" stroke-width="1.2"/><ellipse cx="38" cy="24" rx="10" ry="7" fill="#ffca28" stroke="#e65100" stroke-width="1.2"/><rect x="28.5" y="16" width="3" height="22" rx="1.5" fill="#212121"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cheong');
+        break;
+      case 7:
+        bg = '#fff9f2'; art += `<path d="M6,94 Q18,50 10,12 M54,94 Q42,50 50,14" stroke="#4e342e" stroke-width="3" fill="none"/>`;
+        for (let y=14;y<=76;y+=13) art += `<circle cx="14" cy="${y}" r="4.5" fill="#e53935"/><circle cx="46" cy="${y+4}" r="4.5" fill="#2e7d32"/>`;
+        if (card.type === 'yeol') art += `<ellipse cx="30" cy="56" rx="17" ry="11" fill="#5d4037" stroke="#212121" stroke-width="1.4"/><circle cx="16" cy="54" r="6" fill="#4e342e"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cho');
+        break;
+      case 8:
+        bg = '#e53935'; art += `<rect width="60" height="58" fill="#d32f2f"/><path d="M-4,94 Q30,40 64,94 Z" fill="#1c1c1c"/>`;
+        if (card.type === 'gwang') art += `<circle cx="24" cy="26" r="16" fill="#fffde7" stroke="#ffe082" stroke-width="1.5"/>` + renderGwangStamp();
+        else if (card.type === 'yeol') [[18,18],[36,28],[22,40]].forEach(([x,y]) => { art += `<path d="M${x-8},${y+2} Q${x},${y-6} ${x+8},${y+2} Q${x},${y-1} ${x-8},${y+2} Z" fill="#212121" stroke="#fff" stroke-width="0.6"/>`; });
+        break;
+      case 9:
+        bg = '#fffdf2'; [[16,74,'#fbc02d'],[44,72,'#e53935'],[30,84,'#f9a825']].forEach(([x,y,c]) => { art += `<circle cx="${x}" cy="${y}" r="11" fill="${c}"/><circle cx="${x}" cy="${y}" r="4" fill="#fff59d"/>`; });
+        if (card.type === 'yeol') art += `<path d="M12,24 Q30,44 48,24 Z" fill="#c62828" stroke="#ffd54f" stroke-width="1.5"/><ellipse cx="30" cy="24" rx="18" ry="5.5" fill="#b71c1c" stroke="#ffd54f" stroke-width="1.2"/><text x="30" y="27" text-anchor="middle" fill="#ffe082" font-size="8.5" font-weight="900">壽</text>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cheong');
+        break;
+      case 10:
+        bg = '#fff7ef'; [[14,18],[32,14],[48,22],[22,34],[42,36]].forEach(([x,y]) => { art += `<polygon points="${x},${y-8} ${x+4},${y-2} ${x+9},${y} ${x+3},${y+4} ${x+5},${y+9} ${x},${y+5} ${x-5},${y+9} ${x-3},${y+4} ${x-9},${y} ${x-4},${y-2}" fill="#e65100"/>`; });
+        if (card.type === 'yeol') art += `<ellipse cx="34" cy="68" rx="13" ry="8" fill="#bf7b3c" stroke="#4e342e" stroke-width="1.2"/><circle cx="19" cy="46" r="4.5" fill="#bf7b3c"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('cheong');
+        break;
+      case 11:
+        bg = '#fff8e1'; art += `<path d="M0,74 Q30,52 60,74 L60,94 L0,94 Z" fill="#212121"/><circle cx="16" cy="70" r="11" fill="#263238"/><circle cx="44" cy="70" r="11" fill="#263238"/>`;
+        if (card.type === 'gwang') art += `<path d="M10,36 Q30,10 50,36 Q30,28 10,36 Z" fill="#ffb300" stroke="#c62828" stroke-width="1.4"/><circle cx="30" cy="24" r="6" fill="#d32f2f"/>` + renderGwangStamp();
+        else if (card.doublePi) art += `<rect x="6" y="10" width="48" height="38" rx="6" fill="#fbc02d" stroke="#e65100" stroke-width="1.8"/><text x="30" y="34" text-anchor="middle" fill="#b71c1c" font-size="14" font-weight="900">쌍피</text>`;
+        break;
+      case 12:
+        bg = '#eceff1'; for (let x=8;x<=52;x+=9) art += `<line x1="${x}" y1="0" x2="${x-5}" y2="94" stroke="#607d8b" stroke-width="0.9" opacity="0.5"/>`;
+        if (card.type === 'gwang') art += `<path d="M12,42 Q30,18 48,42 Z" fill="#c62828" stroke="#212121" stroke-width="1.3"/><rect x="22" y="54" width="16" height="28" rx="4" fill="#1565c0"/>` + renderGwangStamp(true);
+        else if (card.type === 'yeol') art += `<path d="M12,44 Q30,24 48,40 L36,46 L42,60 L28,48 L12,44 Z" fill="#1a237e" stroke="#fff" stroke-width="1"/>`;
+        else if (card.type === 'ddi') art += renderRibbonSVG('rain');
+        else if (card.doublePi) art += `<rect x="4" y="4" width="52" height="86" fill="#212121" rx="3"/><polygon points="34,12 18,46 30,46 22,78 44,40 32,40" fill="#ffd54f"/><rect x="10" y="64" width="40" height="20" rx="4" fill="#c62828"/><text x="30" y="78" text-anchor="middle" fill="#fff59d" font-size="11" font-weight="900">쌍피</text>`;
+        break;
+    }
+    return `<svg viewBox="0 0 60 94" xmlns="http://www.w3.org/2000/svg"><rect width="60" height="94" fill="${bg}"/>${art}</svg>`;
+  }
+
+  function getTypeBadgeInfo(card) {
+    if (card.dummy) return { text: '폭탄', bg: '#ff5722', fg: '#fff' };
+    if (card.type === 'gwang') return { text: card.rainGwang ? '비광' : '광', bg: '#c62828', fg: '#ffe082' };
+    if (card.type === 'yeol') {
+      if (card.godori) return { text: '고', bg: '#2e7d32', fg: '#fff' };
+      if (card.gukjin) return { text: '국진', bg: '#f57c00', fg: '#fff' };
+      return { text: '열', bg: '#00695c', fg: '#fff' };
+    }
+    if (card.type === 'ddi') {
+      if (card.ribbon === 'hong') return { text: '홍', bg: '#d32f2f', fg: '#fff' };
+      if (card.ribbon === 'cheong') return { text: '청', bg: '#1565c0', fg: '#fff' };
+      if (card.ribbon === 'cho') return { text: '초', bg: '#ef6c00', fg: '#fff' };
+      return { text: '띠', bg: '#6d4c41', fg: '#fff' };
+    }
+    if (card.doublePi) return { text: '쌍피', bg: '#fbc02d', fg: '#3e2723' };
+    return { text: '피', bg: '#455a64', fg: '#eceff1' };
+  }
+
+  function createCardElement(card, extraClass = '') {
+    const el = document.createElement('div');
+    el.className = `hwatu-card ${extraClass}`;
+    el.innerHTML = getCardSVG(card);
+    if (!card.dummy) {
+      const mBadge = document.createElement('span');
+      mBadge.className = 'card-badge';
+      mBadge.textContent = `${card.month}월`;
+      el.appendChild(mBadge);
+    }
+    const tb = getTypeBadgeInfo(card);
+    const tBadge = document.createElement('span');
+    tBadge.className = 'card-type-badge';
+    tBadge.style.background = tb.bg;
+    tBadge.style.color = tb.fg;
+    tBadge.textContent = tb.text;
+    el.appendChild(tBadge);
+    el.title = card.name || '폭탄 패스권';
+    return el;
+  }
+
+  let ws = null;
+  let roomState = null;
+  let showHints = true;
+  let lastPromptKey = '';
+  let lastRoundResultKey = '';
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
+  }
+
+  function showCallout(text, subtext = '', color = '#ffd54f') {
+    const layer = document.getElementById('callout-layer');
+    const div = document.createElement('div');
+    div.className = 'callout-anim flex flex-col items-center justify-center px-8 py-4 rounded-2xl bg-black/80 border-2 shadow-2xl';
+    div.style.borderColor = color;
+    div.innerHTML = `<div class="serif-kr text-4xl sm:text-5xl font-black tracking-wider drop-shadow-lg" style="color:${color}">${text}</div>${subtext ? `<div class="text-xs sm:text-sm font-bold text-white/90 mt-1">${subtext}</div>` : ''}`;
+    layer.innerHTML = '';
+    layer.appendChild(div);
+    setTimeout(() => { if (layer.contains(div)) layer.removeChild(div); }, 1500);
+  }
+
+  function openModal(html) {
+    document.getElementById('modal-box').innerHTML = html;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+  }
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.add('hidden');
+  }
+
+  function send(payload) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
+  }
+
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${location.host}`);
+    ws.onopen = () => {
+      document.getElementById('conn-badge').textContent = '서버 연결됨';
+      document.getElementById('conn-badge').className = 'text-emerald-300 font-bold';
+    };
+    ws.onclose = () => {
+      document.getElementById('conn-badge').textContent = '연결 끊김';
+      document.getElementById('conn-badge').className = 'text-rose-400 font-bold';
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'error_msg') { showToast(msg.text); return; }
+      if (msg.type === 'toast') { showToast(msg.text); return; }
+      if (msg.type === 'sfx') { sfx.play(msg.kind); return; }
+      if (msg.type === 'callout') { showCallout(msg.text, msg.subtext, msg.color); return; }
+      if (msg.type === 'kicked') {
+        roomState = null;
+        showScreen('home');
+        showToast('방에서 내보내졌습니다.');
+        return;
+      }
+      if (msg.type === 'room_state') {
+        roomState = msg;
+        renderRoom();
+      }
+    };
+  }
+
+  function showScreen(name) {
+    document.getElementById('screen-home').classList.toggle('hidden', name !== 'home');
+    document.getElementById('screen-lobby').classList.toggle('hidden', name !== 'lobby');
+    const g = document.getElementById('screen-game');
+    if (name === 'game') { g.classList.remove('hidden'); g.classList.add('flex'); }
+    else { g.classList.add('hidden'); g.classList.remove('flex'); }
+  }
+
+  function renderCapturedGroup(containerEl, score) {
+    containerEl.innerHTML = '';
+    const groups = [
+      { label: '광', count: score.gwangCount, pts: score.gwangScore, cards: score.gwangs, accent: 'text-amber-300' },
+      { label: '열', count: score.yeolCount, pts: score.yeolScore, cards: score.yeols, accent: 'text-emerald-300' },
+      { label: '띠', count: score.ddiCount, pts: score.ddiScore, cards: score.ddis, accent: 'text-sky-300' },
+      { label: '피', count: score.piCount, pts: score.piScore, cards: score.pis, accent: 'text-rose-200' },
+    ];
+    groups.forEach(g => {
+      const box = document.createElement('div');
+      box.className = 'bg-black/30 rounded-lg px-1.5 py-1 border border-white/10 min-w-0 flex flex-col gap-0.5';
+      box.innerHTML = `<div class="flex items-center justify-between text-[10px] leading-none"><span class="font-bold ${g.accent}">${g.label} <span class="text-white/75 font-normal">${g.count}장</span></span>${g.pts > 0 ? `<span class="px-1 bg-amber-500/25 text-amber-300 rounded font-bold">+${g.pts}</span>` : ''}</div>`;
+      const row = document.createElement('div');
+      row.className = 'flex items-center -space-x-3 sm:-space-x-2.5 overflow-x-auto thin-scroll min-h-[38px] sm:min-h-[52px] pl-0.5';
+      g.cards.forEach(c => row.appendChild(createCardElement(c, 'mini-card')));
+      box.appendChild(row);
+      containerEl.appendChild(box);
+    });
+  }
+
+  function renderRoom() {
+    const r = roomState;
+    if (!r) return;
+    document.getElementById('room-label').textContent = `방 ${r.roomCode} · 제 ${r.round}판`;
+
+    const nagariEl = document.getElementById('nagari-badge');
+    if (r.nagariMult > 1) { nagariEl.textContent = `나가리 x${r.nagariMult}`; nagariEl.classList.remove('hidden'); }
+    else nagariEl.classList.add('hidden');
+
+    if (r.phase === 'lobby') {
+      showScreen('lobby');
+      document.getElementById('lobby-code').textContent = r.roomCode;
+      const isHost = r.myId === r.hostId;
+      document.getElementById('lobby-host-controls').classList.toggle('hidden', !isHost);
+      document.getElementById('lobby-guest-msg').classList.toggle('hidden', isHost);
+
+      const listEl = document.getElementById('lobby-players');
+      listEl.innerHTML = '';
+      r.roster.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-black/35 px-3 py-2 rounded-xl border border-white/10 text-xs';
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-amber-300">${idx + 1}번</span>
+            <span class="font-bold text-white">${p.name}</span>
+            ${p.id === r.hostId ? '<span class="px-1.5 py-0.2 bg-amber-500 text-emerald-950 rounded text-[10px] font-black">방장</span>' : ''}
+            ${p.isAI ? '<span class="px-1.5 py-0.2 bg-emerald-800 text-emerald-200 rounded text-[10px] font-bold">AI</span>' : ''}
+          </div>
+          ${isHost && p.id !== r.hostId ? `<button data-kick="${p.id}" class="text-rose-300 hover:text-rose-200 font-bold">제외</button>` : ''}
+        `;
+        listEl.appendChild(row);
+      });
+      listEl.querySelectorAll('[data-kick]').forEach(btn => {
+        btn.addEventListener('click', () => send({ type: 'remove_player', targetId: btn.dataset.kick }));
+      });
+      return;
+    }
+
+    showScreen('game');
+    const gameEl = document.getElementById('screen-game');
+    gameEl.classList.toggle('hide-hints', !showHints);
+
+    // Resting bar
+    const restingBar = document.getElementById('resting-bar');
+    if (r.restingPlayers.length > 0) {
+      restingBar.classList.remove('hidden');
+      const pills = r.restingPlayers.map(rp => `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/40 border border-white/15"><span class="font-bold text-amber-200">${rp.name}</span><span class="font-mono text-emerald-200">₩${rp.money.toLocaleString()}</span></span>`).join('');
+      restingBar.innerHTML = `<div class="flex items-center gap-2 flex-wrap"><span class="text-amber-300 font-bold">☕ 쉬는 중:</span>${pills}</div>${r.lastGwangPalgiInfo ? `<span class="text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-400/40">${r.lastGwangPalgiInfo}</span>` : ''}`;
+    } else {
+      restingBar.classList.add('hidden');
+    }
+
+    // Identify me (if resting, show first active player at bottom as spectator)
+    const me = r.activePlayers.find(p => p.id === r.myId) || r.activePlayers[0];
+    const opponents = r.activePlayers.filter(p => p.id !== me.id);
+    const turnPlayer = r.activePlayers[r.turnIdx];
+
+    // Opponents
+    const oppArea = document.getElementById('opponents-area');
+    oppArea.className = opponents.length === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5 shrink-0' : 'grid grid-cols-1 gap-1.5 shrink-0';
+    oppArea.innerHTML = '';
+    opponents.forEach(opp => {
+      const isTurn = turnPlayer && turnPlayer.id === opp.id && r.phase === 'playing';
+      const panel = document.createElement('div');
+      panel.className = `panel-glass rounded-xl px-2.5 py-1.5 flex flex-col gap-1 ${isTurn ? 'border-2 border-amber-400' : 'gold-border'}`;
+      const top = document.createElement('div');
+      top.className = 'flex items-center justify-between gap-2 flex-wrap';
+      top.innerHTML = `<div class="flex items-center gap-1.5 flex-wrap"><div class="w-2.5 h-2.5 rounded-full ${isTurn ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'bg-emerald-500/30'}"></div><span class="font-bold text-xs text-amber-100">${opp.name}</span><span class="text-[11px] font-mono text-amber-300/90 bg-black/35 px-1.5 py-0.5 rounded">₩${opp.money.toLocaleString()}</span><span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-amber-400/40 text-amber-300 font-black text-xs">${opp.score.total + opp.goCount}점</span>${opp.goCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">${opp.goCount}고</span>` : ''}</div>`;
+      const backs = document.createElement('div');
+      backs.className = 'flex items-center -space-x-2 overflow-x-auto max-w-[45%]';
+      for (let i = 0; i < opp.handCount; i++) {
+        const b = document.createElement('div'); b.className = 'hwatu-card hwatu-back opp-card'; backs.appendChild(b);
+      }
+      top.appendChild(backs);
+      panel.appendChild(top);
+      const cap = document.createElement('div'); cap.className = 'grid grid-cols-4 gap-1 text-[10px]';
+      renderCapturedGroup(cap, opp.score);
+      panel.appendChild(cap);
+      oppArea.appendChild(panel);
+    });
+
+    // Center
+    document.getElementById('status-banner').textContent = r.statusText || '게임 진행 중';
+    document.getElementById('deck-count').textContent = `${r.deckCount}장`;
+    document.getElementById('deck-pile').style.opacity = r.deckCount > 0 ? '1' : '0.25';
+
+    const flipSlot = document.getElementById('flip-slot');
+    const flipWrap = document.getElementById('flip-card-wrap');
+    if (r.flipCard) {
+      flipWrap.innerHTML = '';
+      flipWrap.appendChild(createCardElement(r.flipCard, 'floor-card'));
+      flipSlot.classList.remove('hidden'); flipSlot.classList.add('flex');
+    } else {
+      flipSlot.classList.add('hidden'); flipSlot.classList.remove('flex');
+    }
+
+    const floorEl = document.getElementById('floor-area');
+    floorEl.innerHTML = '';
+    const floorGroups = {};
+    r.floor.forEach(c => { (floorGroups[c.month] = floorGroups[c.month] || []).push(c); });
+    Object.keys(floorGroups).map(Number).sort((a,b) => a-b).forEach(m => {
+      const stack = document.createElement('div');
+      stack.className = 'floor-stack'; stack.dataset.month = m;
+      floorGroups[m].forEach((c, idx) => {
+        const el = createCardElement(c, 'floor-card');
+        if (idx > 0) { el.style.marginLeft = '-26px'; el.style.marginTop = `${idx * 4}px`; }
+        stack.appendChild(el);
+      });
+      floorEl.appendChild(stack);
+    });
+
+    // Bottom Me
+    const isMyTurn = turnPlayer && turnPlayer.id === r.myId && me.id === r.myId && !r.busy && r.phase === 'playing';
+    document.getElementById('player-name').textContent = me.id === r.myId ? `${me.name} (나)` : `${me.name} (관전)`;
+    document.getElementById('player-money').textContent = `₩${me.money.toLocaleString()}`;
+    document.getElementById('player-score-pill').textContent = `${me.score.total + me.goCount}점`;
+    document.getElementById('player-turn-dot').className = isMyTurn ? 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'w-2.5 h-2.5 rounded-full bg-emerald-500/30';
+
+    const goEl = document.getElementById('player-go-badge');
+    if (me.goCount > 0) { goEl.textContent = `${me.goCount}고`; goEl.classList.remove('hidden'); } else goEl.classList.add('hidden');
+    const shEl = document.getElementById('player-shake-badge');
+    if (me.shakeCount > 0) { shEl.textContent = `x${Math.pow(2, me.shakeCount)}`; shEl.classList.remove('hidden'); } else shEl.classList.add('hidden');
+
+    const gukBtn = document.getElementById('btn-gukjin-toggle');
+    if (me.id === r.myId && me.score.hasGukjin) {
+      gukBtn.classList.remove('hidden');
+      gukBtn.textContent = me.gukjinAsPi ? '국진: 쌍피' : '국진: 열끗';
+    } else gukBtn.classList.add('hidden');
+
+    const comboWrap = document.getElementById('player-combo-tags');
+    comboWrap.innerHTML = '';
+    me.score.combos.forEach(c => {
+      const s = document.createElement('span');
+      s.className = 'px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold';
+      s.textContent = c;
+      comboWrap.appendChild(s);
+    });
+
+    renderCapturedGroup(document.getElementById('player-captured'), me.score);
+
+    const pHandEl = document.getElementById('player-hand');
+    pHandEl.innerHTML = '';
+    if (me.hand) {
+      const floorMonths = new Set(r.floor.map(c => c.month));
+      const counts = {};
+      me.hand.forEach(c => { if (!c.dummy) counts[c.month] = (counts[c.month] || 0) + 1; });
+      me.hand.slice().sort((a,b) => (a.month||99) - (b.month||99)).forEach(c => {
+        const isMatch = !c.dummy && floorMonths.has(c.month);
+        const isBomb = !c.dummy && counts[c.month] === 3 && floorMonths.has(c.month);
+        const el = createCardElement(c, `hand-card ${isBomb ? 'bomb-ready' : (isMatch ? 'matchable' : '')} ${isMyTurn ? '' : 'disabled'}`);
+        if (isMyTurn) {
+          el.addEventListener('click', () => { sfx.ensure(); send({ type: 'play_card', cardId: c.id }); });
+        }
+        pHandEl.appendChild(el);
+      });
+    } else {
+      for (let i = 0; i < me.handCount; i++) {
+        const b = document.createElement('div'); b.className = 'hwatu-card hwatu-back hand-card disabled'; pHandEl.appendChild(b);
+      }
+    }
+
+    // Handle Pending Prompt
+    if (r.pendingPrompt) {
+      const key = JSON.stringify(r.pendingPrompt);
+      if (key !== lastPromptKey) {
+        lastPromptKey = key;
+        showPromptModal(r.pendingPrompt);
+      }
+    } else {
+      lastPromptKey = '';
+    }
+
+    // Handle Round Result
+    if (r.phase === 'round_over' && r.roundResult) {
+      const rKey = `${r.round}_${r.roundResult.type}`;
+      if (rKey !== lastRoundResultKey) {
+        lastRoundResultKey = rKey;
+        showRoundResultModal(r.roundResult, r.myId === r.hostId);
+      }
+    } else {
+      lastRoundResultKey = '';
+    }
+  }
+
+  function showPromptModal(p) {
+    if (p.kind === 'pick_floor') {
+      openModal(`<h3 class="serif-kr text-lg font-black text-amber-300 text-center mb-1">먹을 패를 선택하세요</h3><p class="text-xs text-emerald-200/80 text-center mb-4">${p.month}월 바닥 패가 2장 있습니다.</p><div id="pick-options" class="flex items-center justify-center gap-5"></div>`);
+      const wrap = document.getElementById('pick-options');
+      p.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'flex flex-col items-center gap-2 p-3 rounded-xl bg-black/35 hover:bg-amber-500/20 border border-amber-400/40 transition';
+        const ce = createCardElement(opt, 'hand-card'); ce.classList.remove('disabled'); btn.appendChild(ce);
+        const lbl = document.createElement('span'); lbl.className = 'text-xs font-bold text-amber-100'; lbl.textContent = opt.name; btn.appendChild(lbl);
+        btn.addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: opt.id }); });
+        wrap.appendChild(btn);
+      });
+    } else if (p.kind === 'shake') {
+      openModal(`<h3 class="serif-kr text-xl font-black text-amber-300 text-center mb-2">흔들기 기회!</h3><p class="text-sm text-center text-emerald-100 mb-5">${p.month}월 (${MONTH_NAMES[p.month]}) 패가 3장 있습니다.<br/>흔들기를 선언하면 승리 시 점수가 <b>2배</b>가 됩니다!</p><div class="flex gap-3"><button id="b-sh-y" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-emerald-950 font-black text-sm">흔들기 (x2)</button><button id="b-sh-n" class="flex-1 py-2.5 rounded-xl bg-emerald-900 border border-white/20 text-white font-bold text-sm">그냥 내기</button></div>`);
+      document.getElementById('b-sh-y').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: true }); });
+      document.getElementById('b-sh-n').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: false }); });
+    } else if (p.kind === 'go_stop') {
+      openModal(`<div class="text-center"><div class="inline-block px-3 py-0.5 rounded-full bg-amber-500/25 text-amber-300 text-xs font-bold mb-2">${p.targetScore}점 이상 달성!</div><h3 class="serif-kr text-2xl font-black text-amber-200 mb-3">고? 스톱?</h3><div class="bg-black/35 rounded-xl p-3 mb-4 text-xs space-y-1.5 text-left"><div class="flex justify-between"><span>현재 기본 점수</span><span class="font-bold">${p.baseScore}점 (+${p.goes}고)</span></div><div class="flex justify-between text-sm border-t border-white/15 pt-1.5"><span class="font-bold text-amber-200">스톱 시 총 획득</span><span class="font-black text-amber-300">₩${p.totalMoneyWon.toLocaleString()}</span></div></div><div class="flex gap-3"><button id="b-go" class="flex-1 py-3 rounded-xl bg-rose-600 text-white font-black text-lg">고 (${p.goes + 1}고)</button><button id="b-stop" class="flex-1 py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-lg">스톱!</button></div></div>`);
+      document.getElementById('b-go').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: 'go' }); });
+      document.getElementById('b-stop').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: 'stop' }); });
+    }
+  }
+
+  function showRoundResultModal(res, isHost) {
+    if (res.type === 'nagari') {
+      openModal(`<div class="text-center"><h2 class="serif-kr text-2xl font-black text-sky-300 mb-2">나가리 (무승부)</h2><p class="text-sm text-emerald-100 mb-4">다음 판은 점수 <b>${res.nagariMult}배</b>로 진행됩니다!</p>${isHost ? `<button id="b-next-rnd" class="w-full py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-base">다음 판 시작</button>` : `<p class="text-xs text-amber-200/80">방장이 다음 판을 시작하기를 기다리는 중...</p>`}</div>`);
+    } else {
+      const rows = res.loserBreakdowns.map(lb => `<div class="flex justify-between text-xs bg-black/25 px-2.5 py-1.5 rounded-lg"><span><b class="text-rose-200">${lb.name}</b> <span class="text-[10px] text-amber-200/75">${lb.reasons.join('×') || '기본'}</span></span><span class="font-mono font-bold text-rose-400">-₩${lb.actual.toLocaleString()}</span></div>`).join('');
+      openModal(`<div class="text-center"><h2 class="serif-kr text-3xl font-black text-amber-200 mb-3">${res.winnerName}님 승리!</h2><div class="bg-black/40 rounded-xl p-3.5 text-xs space-y-2 text-left mb-4"><div class="flex justify-between"><span>기본 + 고</span><span class="font-bold">${res.wScore.total}점 + ${res.goes}고</span></div>${rows}<div class="flex justify-between border-t border-white/15 pt-2 text-sm"><span class="font-black text-amber-200">총 획득</span><span class="font-mono font-black text-emerald-300">+₩${res.totalMoneyWon.toLocaleString()}</span></div></div>${isHost ? `<button id="b-next-rnd" class="w-full py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-base">다음 판 시작</button>` : `<p class="text-xs text-amber-200/80">방장이 다음 판을 시작하기를 기다리는 중...</p>`}</div>`);
+    }
+    const btn = document.getElementById('b-next-rnd');
+    if (btn) btn.addEventListener('click', () => { closeModal(); send({ type: 'next_round' }); });
+  }
+
+  document.getElementById('btn-create-room').addEventListener('click', () => {
+    sfx.ensure();
+    send({ type: 'create_room', name: document.getElementById('inp-nickname').value });
+  });
+  document.getElementById('btn-join-room').addEventListener('click', () => {
+    sfx.ensure();
+    send({ type: 'join_room', name: document.getElementById('inp-nickname').value, roomCode: document.getElementById('inp-room-code').value });
+  });
+  document.getElementById('btn-add-ai').addEventListener('click', () => send({ type: 'add_ai' }));
+  document.getElementById('btn-start-match').addEventListener('click', () => send({ type: 'start_match' }));
+  document.getElementById('btn-gukjin-toggle').addEventListener('click', () => send({ type: 'toggle_gukjin' }));
+  document.getElementById('btn-hints').addEventListener('click', (e) => {
+    showHints = !showHints;
+    e.currentTarget.textContent = `패 힌트: ${showHints ? 'ON' : 'OFF'}`;
+    if (roomState) renderRoom();
+  });
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '🔇 음소거' : '🔊 소리';
+  });
+  document.getElementById('btn-rules').addEventListener('click', () => {
+    openModal(`<div class="flex justify-between mb-3 border-b border-amber-400/30 pb-2"><h3 class="serif-kr text-xl font-black text-amber-300">맞고 · 고스톱 족보</h3><button id="b-cl-r" class="text-lg font-bold px-2">✕</button></div><div class="text-xs space-y-2 text-emerald-100 leading-relaxed"><p><b>목표 점수</b>: 2인 맞고 7점↑ / 3~5인 고스톱 3점↑</p><p><b>광</b>: 비삼광 2점 / 삼광 3점 / 사광 4점 / 오광 15점</p><p><b>열끗</b>: 5장부터 1점 / 고도리(2·4·8월 새) +5점</p><p><b>띠</b>: 5장부터 1점 / 홍·청·초단 각 +3점</p><p><b>피</b>: 10장부터 1점 (쌍피 2장)</p><p><b>4~5인 로테이션</b>: 매 판 3명이 치고 쉬는 사람은 광팔기 진행</p></div><button id="b-ok-r" class="mt-4 w-full py-2.5 rounded-xl bg-amber-500 text-emerald-950 font-black text-sm">확인</button>`);
+    document.getElementById('b-cl-r').addEventListener('click', closeModal);
+    document.getElementById('b-ok-r').addEventListener('click', closeModal);
+  });
+
+  window.addEventListener('load', connectWS);
+})();
+</script>
+</body>
+</html>
