@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>맞고 · 고스톱 온라인 멀티플레이</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #072417; color: #f4f1ea;
+    }
+    .serif-kr { font-family: 'Noto Serif KR', serif; }
+    .felt-bg {
+      background-color: #0d3d28;
+      background-image:
+        radial-gradient(ellipse at 50% 45%, rgba(28, 118, 76, 0.55) 0%, rgba(10, 52, 34, 0.85) 65%, rgba(5, 28, 18, 0.98) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 4px);
+    }
+    .hwatu-card {
+      position: relative; border-radius: 6px; background: #fcf7eb;
+      border: 2px solid #b71c1c;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.4);
+      overflow: hidden;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease;
+      flex-shrink: 0;
+    }
+    .hwatu-card svg { width: 100%; height: 100%; display: block; }
+    .hwatu-back {
+      background:
+        radial-gradient(rgba(255,215,150,0.12) 1px, transparent 1px),
+        linear-gradient(145deg, #b91c1c 0%, #881313 55%, #5c0a0a 100%);
+      background-size: 6px 6px, 100% 100%;
+      border: 2px solid #f3d2c1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 0 0 2px #6b0f0f;
+    }
+    .hand-card { width: clamp(44px, 7.8vw, 70px); height: clamp(68px, 12.2vw, 108px); cursor: pointer; }
+    .hand-card:hover:not(.disabled) { transform: translateY(-10px) scale(1.05); box-shadow: 0 10px 20px rgba(0,0,0,0.6); z-index: 20; }
+    .hand-card.matchable:not(.disabled) { box-shadow: 0 0 0 2px #e5c158, 0 0 14px rgba(229, 193, 88, 0.65), 0 4px 10px rgba(0,0,0,0.5); }
+    .hand-card.bomb-ready:not(.disabled) { box-shadow: 0 0 0 2.5px #ff5252, 0 0 16px rgba(255, 82, 82, 0.85), 0 4px 10px rgba(0,0,0,0.5); }
+    .hand-card.disabled { cursor: default; filter: brightness(0.88); }
+    .floor-card { width: clamp(40px, 6.8vw, 60px); height: clamp(62px, 10.6vw, 94px); }
+    .floor-stack { position: relative; display: inline-flex; align-items: center; padding: 3px; border-radius: 8px; transition: background 0.2s, box-shadow 0.2s; }
+    .floor-stack.highlight-match { background: rgba(229, 193, 88, 0.22); box-shadow: 0 0 0 2px #e5c158, 0 0 16px rgba(229, 193, 88, 0.45); }
+    .mini-card { width: clamp(24px, 3.2vw, 34px); height: clamp(38px, 5vw, 52px); border-width: 1.5px; border-radius: 4px; }
+    .opp-card { width: clamp(18px, 2.6vw, 26px); height: clamp(28px, 4vw, 40px); border-width: 1.5px; border-radius: 3px; }
+    .card-badge { position: absolute; top: 2px; left: 2px; background: rgba(15, 15, 18, 0.82); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; padding: 2px 3.5px; border-radius: 3px; pointer-events: none; z-index: 4; }
+    .card-type-badge { position: absolute; bottom: 2px; right: 2px; font-size: 8.5px; font-weight: 900; line-height: 1; padding: 2px 3px; border-radius: 3px; pointer-events: none; z-index: 4; }
+    .hide-hints .card-badge, .hide-hints .card-type-badge { display: none; }
+    .mini-card .card-badge, .mini-card .card-type-badge { font-size: 6.5px; padding: 1px 2px; }
+    @keyframes calloutPop {
+      0% { transform: scale(0.4) rotate(-6deg); opacity: 0; }
+      20% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+      35% { transform: scale(1) rotate(0deg); opacity: 1; }
+      80% { transform: scale(1) translateY(0); opacity: 1; }
+      100% { transform: scale(1.15) translateY(-16px); opacity: 0; }
+    }
+    .callout-anim { animation: calloutPop 1.45s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+    .thin-scroll::-webkit-scrollbar { height: 4px; width: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.15); }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(229, 193, 88, 0.4); border-radius: 99px; }
+    .gold-border { border: 1px solid rgba(229, 193, 88, 0.35); }
+    .panel-glass { background: rgba(6, 25, 16, 0.62); backdrop-filter: blur(6px); }
+  </style>
+</head>
+<body class="felt-bg flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between px-3 py-1.5 bg-black/45 border-b border-amber-400/25 shrink-0 gap-2 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-gradient-to-br from-red-700 to-red-900 border border-amber-300/70 flex items-center justify-center shadow shrink-0">
+        <span class="serif-kr text-amber-200 font-black text-sm">光</span>
+      </div>
+      <div class="leading-tight truncate">
+        <h1 class="serif-kr text-sm sm:text-base font-black text-amber-200 tracking-wide truncate">맞고 · 고스톱 온라인</h1>
+        <div class="flex items-center gap-1.5 text-[10px] sm:text-xs text-emerald-200/80">
+          <span id="conn-badge" class="text-amber-300">연결 중...</span>
+          <span class="opacity-40">•</span>
+          <span id="room-label">대기실</span>
+          <span id="nagari-badge" class="hidden px-1.5 py-0.2 bg-rose-600 text-white rounded font-bold text-[10px]">나가리 x2</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-hints" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">패 힌트: ON</button>
+      <button id="btn-sound" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">🔊 소리</button>
+      <button id="btn-rules" class="px-2 py-1 rounded text-[11px] sm:text-xs font-medium bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 transition">족보</button>
+    </div>
+  </header>
+
+  <!-- Screen 1: Connect / Create / Join -->
+  <section id="screen-home" class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#102b1e]/95 border-2 border-amber-400/50 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="text-center">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold mb-2">실시간 멀티플레이 (2~5명)</div>
+        <h2 class="serif-kr text-2xl font-black text-amber-200">친구들과 함께 치기</h2>
+        <p class="text-xs text-emerald-200/80 mt-1">각자 스마트폰·PC에서 방 코드로 입장하세요</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-amber-200 mb-1">내 닉네임</label>
+        <input id="inp-nickname" type="text" maxlength="10" placeholder="예: 철수" value="플레이어"
+          class="w-full bg-black/40 border border-amber-400/40 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-300" />
+      </div>
+
+      <button id="btn-create-room" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-black text-sm shadow-lg transition">
+        새 방 만들기 (방 코드 생성)
+      </button>
+
+      <div class="relative flex items-center py-1">
+        <div class="flex-grow border-t border-white/15"></div>
+        <span class="shrink mx-3 text-xs text-emerald-200/60">또는 방 코드로 입장</span>
+        <div class="flex-grow border-t border-white/15"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <input id="inp-room-code" type="text" maxlength="4" inputmode="numeric" placeholder="4자리 코드"
+          class="flex-1 bg-black/40 border border-amber-400/40 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono tracking-widest text-white focus:outline-none focus:border-amber-300" />
+        <button id="btn-join-room" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm border border-amber-300/40 transition">
+          입장
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2: Lobby -->
+  <section id="screen-lobby" class="hidden flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#102b1e]/95 border-2 border-amber-400/50 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-xs text-emerald-200/80">친구들에게 아래 방 코드를 알려주세요</div>
+        <div id="lobby-code" class="serif-kr text-4xl font-black text-amber-300 tracking-[0.25em] mt-1 bg-black/40 py-2 rounded-xl border border-amber-400/35">0000</div>
+        <div id="lobby-mode-hint" class="text-xs text-amber-200/85 mt-2">2인 맞고 / 3인 고스톱 / 4~5인 로테이션 자동 적용</div>
+      </div>
+
+      <div id="lobby-players" class="space-y-2"></div>
+
+      <div id="lobby-host-controls" class="hidden space-y-2 pt-2">
+        <button id="btn-add-ai" class="w-full py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 border border-amber-400/35 text-amber-100 font-bold text-xs transition">
+          + 컴퓨터(AI) 추가하기
+        </button>
+        <button id="btn-start-match" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-emerald-950 font-black text-sm shadow-lg transition">
+          게임 시작하기
+        </button>
+      </div>
+      <div id="lobby-guest-msg" class="hidden text-center text-xs text-emerald-200/80 py-2">
+        방장이 게임을 시작하기를 기다리는 중...
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3: Game Table -->
+  <main id="screen-game" class="hidden flex-1 flex-col justify-between p-2 sm:p-3 gap-1.5 sm:gap-2 min-h-0 relative overflow-hidden">
+    <section id="resting-bar" class="hidden panel-glass border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 flex-wrap"></section>
+    <section id="opponents-area" class="grid grid-cols-1 gap-1.5 shrink-0"></section>
+
+    <section class="flex-1 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 min-h-0 relative px-1">
+      <div id="status-banner" class="absolute top-0 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-black/60 border border-amber-300/35 text-[11px] sm:text-xs text-amber-100 font-medium z-10 whitespace-nowrap shadow">
+        게임 진행 중
+      </div>
+
+      <div class="flex sm:flex-col items-center justify-center gap-2.5 shrink-0 pt-5 sm:pt-0">
+        <div class="relative flex flex-col items-center">
+          <div id="deck-pile" class="hwatu-card hwatu-back floor-card flex flex-col items-center justify-center relative">
+            <div class="w-6 h-6 rounded-full border border-amber-200/50 flex items-center justify-center bg-red-950/60">
+              <span class="serif-kr text-amber-200/90 text-xs font-bold">花</span>
+            </div>
+            <span id="deck-count" class="mt-1 text-[10px] font-black text-amber-200 bg-black/50 px-1.5 py-0.5 rounded-full">20장</span>
+          </div>
+          <span class="text-[10px] text-emerald-200/75 mt-0.5 font-medium">더미</span>
+        </div>
+        <div id="flip-slot" class="hidden flex-col items-center">
+          <div id="flip-card-wrap"></div>
+          <span class="text-[10px] text-amber-300 font-bold mt-0.5">뒤집은 패</span>
+        </div>
+      </div>
+
+      <div id="floor-area" class="flex-1 w-full h-full max-h-[240px] flex flex-wrap items-center justify-center content-center gap-1.5 sm:gap-2.5 overflow-y-auto thin-scroll p-2 pt-6 sm:pt-4"></div>
+    </section>
+
+    <section class="panel-glass gold-border rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex flex-col gap-1.5 shrink-0">
+      <div id="player-captured" class="grid grid-cols-4 gap-1.5 text-[10px]"></div>
+      <div class="flex items-center justify-between gap-2 flex-wrap border-t border-white/10 pt-1.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="player-turn-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500/30"></div>
+          <span id="player-name" class="font-bold text-xs sm:text-sm text-white">나</span>
+          <span id="player-money" class="text-[11px] sm:text-xs font-mono text-amber-300 bg-black/35 px-1.5 py-0.5 rounded">₩100,000</span>
+          <span id="player-score-pill" class="px-2.5 py-0.5 rounded-full bg-amber-500 text-emerald-950 font-black text-xs shadow">0점</span>
+          <span id="player-go-badge" class="hidden px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]"></span>
+          <span id="player-shake-badge" class="hidden px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold text-[10px]"></span>
+          <button id="btn-gukjin-toggle" class="hidden px-2 py-0.5 rounded bg-amber-600/90 hover:bg-amber-500 text-white font-bold text-[10px] transition">국진: 쌍피</button>
+        </div>
+        <div id="player-combo-tags" class="flex items-center gap-1 flex-wrap text-[10px]"></div>
+      </div>
+      <div id="player-hand" class="flex items-end justify-center gap-1 sm:gap-1.5 pt-2 pb-0.5 overflow-x-auto thin-scroll min-h-[82px] sm:min-h-[114px]"></div>
+    </section>
+
+    <div id="callout-layer" class="pointer-events-none fixed inset-0 flex items-center justify-center z-40"></div>
+  </main>
+
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div id="modal-box" class="bg-[#102b1e] border-2 border-amber-400/60 rounded-2xl max-w-md w-full p-5 shadow-2xl text-amber-50 max-h-[90vh] overflow-y-auto thin-scroll"></div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/85 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-medium shadow-xl opacity-0 transition-opacity duration-200 z-50 whitespace-nowrap"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  class SoundFX {
+    constructor() { this.ctx = null; this.muted = false; }
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    play(kind) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (kind === 'slap') {
+        const dur = 0.06, bufSize = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.25));
+        const noise = ctx.createBufferSource(); noise.buffer = buf;
+        const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1800;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.4, now); g.gain.exponentialRampToValueAtTime(0.01, now + dur);
+        noise.connect(filter).connect(g).connect(ctx.destination); noise.start(now);
+      } else if (kind === 'capture') {
+        [523.25, 659.25].forEach((f, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.setValueAtTime(f, now + i * 0.06);
+          g.gain.setValueAtTime(0.16, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.06 + 0.16);
+          o.connect(g).connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.17);
+        });
+      } else if (kind === 'special' || kind === 'win') {
+        [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.06);
+          g.gain.setValueAtTime(0.2, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.06 + 0.25);
+          o.connect(g).connect(ctx.destination); o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.26);
+        });
+      } else if (kind === 'go') {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(196, now); o.frequency.exponentialRampToValueAtTime(392, now + 0.18);
+        g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.005, now + 0.26);
+        o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.27);
+      }
+    }
+  }
+  const sfx = new SoundFX();
+
+  const MONTH_NAMES = ['', '송학', '매조', '벚꽃', '흑싸리', '난초', '모란', '홍싸리', '공산', '국진', '단풍', '오동', '비'];
+
+  function renderRibbonSVG(ribbon) {
+    // 전통 화투 띠(단) — 홍단(글씨), 청단(글씨), 초단(무지 붉은 띠), 비단(기울어진 붉은 띠)
+    if (ribbon === 'hong') {
+      return `
+        <g transform="rotate(-7 36 86)">
+          <path d="M18,28 Q35,23 52,28 L52,148 Q35,153 18,148 Z" fill="#d92027" stroke="#5c0a0a" stroke-width="2.6"/>
+          <path d="M22,33 L48,33 M22,143 L48,143" stroke="#ffeb99" stroke-width="1.6" opacity="0.85"/>
+          <rect x="23" y="38" width="24" height="100" fill="none" stroke="#8a0e12" stroke-width="1.2" opacity="0.5"/>
+          <text x="35" y="76" text-anchor="middle" fill="#fff5cc" font-size="20" font-weight="900" font-family="'Noto Serif KR', serif">홍</text>
+          <text x="35" y="106" text-anchor="middle" fill="#fff5cc" font-size="20" font-weight="900" font-family="'Noto Serif KR', serif">단</text>
+          <path d="M28,118 Q35,123 42,118 M30,127 Q35,131 40,127" stroke="#ffe082" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        </g>`;
+    }
+    if (ribbon === 'cheong') {
+      return `
+        <g transform="rotate(6 82 86)">
+          <path d="M64,26 Q81,21 98,26 L98,146 Q81,151 64,146 Z" fill="#174ea6" stroke="#0b2559" stroke-width="2.6"/>
+          <path d="M68,31 L94,31 M68,141 L94,141" stroke="#bfdbfe" stroke-width="1.6" opacity="0.85"/>
+          <rect x="69" y="36" width="24" height="100" fill="none" stroke="#0c2d6b" stroke-width="1.2" opacity="0.5"/>
+          <text x="81" y="74" text-anchor="middle" fill="#eff6ff" font-size="20" font-weight="900" font-family="'Noto Serif KR', serif">청</text>
+          <text x="81" y="104" text-anchor="middle" fill="#eff6ff" font-size="20" font-weight="900" font-family="'Noto Serif KR', serif">단</text>
+          <path d="M74,116 Q81,121 88,116 M76,125 Q81,129 86,125" stroke="#93c5fd" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        </g>`;
+    }
+    if (ribbon === 'cho') {
+      return `
+        <g transform="rotate(-6 38 92)">
+          <path d="M20,30 Q37,25 54,30 L54,150 Q37,155 20,150 Z" fill="#e53935" stroke="#7f1d1d" stroke-width="2.6"/>
+          <path d="M24,35 L50,35 M24,145 L50,145" stroke="#fecaca" stroke-width="1.6" opacity="0.75"/>
+          <path d="M26,56 Q37,51 48,56 M26,86 Q37,81 48,86 M26,116 Q37,111 48,116" stroke="#ffb4a2" stroke-width="1.8" fill="none" opacity="0.65"/>
+        </g>`;
+    }
+    if (ribbon === 'rain') {
+      return `
+        <g transform="rotate(14 60 88)">
+          <path d="M40,26 Q60,20 80,26 L80,146 Q60,152 40,146 Z" fill="#c62828" stroke="#5c0a0a" stroke-width="2.6"/>
+          <path d="M45,36 L75,36 M45,136 L75,136" stroke="#fde68a" stroke-width="1.8"/>
+          <path d="M46,56 Q60,48 74,56 M46,78 Q60,70 74,78 M46,100 Q60,92 74,100 M46,122 Q60,114 74,122" stroke="#ffe4e6" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </g>`;
+    }
+    return '';
+  }
+
+  function renderGwangStamp(isRain = false) {
+    return `
+      <g>
+        <circle cx="96" cy="28" r="18" fill="${isRain ? '#263238' : '#b71c1c'}" stroke="#ffd54f" stroke-width="2.6"/>
+        <circle cx="96" cy="28" r="14.2" fill="none" stroke="#ffe082" stroke-width="1" stroke-dasharray="2.5 1.8"/>
+        <text x="96" y="35.5" text-anchor="middle" fill="#ffe57f" font-size="21" font-weight="900" font-family="'Noto Serif KR', serif">光</text>
+      </g>`;
+  }
+
+  function drawPineCluster(cx, cy, r = 20) {
+    let s = `<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.72}" fill="#14532d" stroke="#0a2e18" stroke-width="1.8"/>`;
+    for (let a = -150; a <= -30; a += 20) {
+      const rad = a * Math.PI / 180;
+      const x2 = (cx + Math.cos(rad) * (r * 0.92)).toFixed(1);
+      const y2 = (cy + Math.sin(rad) * (r * 0.72)).toFixed(1);
+      s += `<line x1="${cx}" y1="${(cy + r * 0.35).toFixed(1)}" x2="${x2}" y2="${y2}" stroke="#2e7d32" stroke-width="1.8" stroke-linecap="round"/>`;
+    }
+    return s;
+  }
+
+  function drawPlumFlower(cx, cy, r = 9.5, fill = '#e11d48') {
+    let s = '';
+    for (let i = 0; i < 5; i++) {
+      const ang = (i * 72 - 90) * Math.PI / 180;
+      const px = (cx + Math.cos(ang) * r * 0.62).toFixed(1);
+      const py = (cy + Math.sin(ang) * r * 0.62).toFixed(1);
+      s += `<circle cx="${px}" cy="${py}" r="${(r * 0.52).toFixed(1)}" fill="${fill}" stroke="#7f1d1d" stroke-width="0.9"/>`;
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.28).toFixed(1)}" fill="#fef08a"/>`;
+    return s;
+  }
+
+  function drawSakuraFlower(cx, cy, r = 11, fill = '#fbcfe8') {
+    let s = '';
+    for (let i = 0; i < 5; i++) {
+      const deg = i * 72 - 90;
+      s += `<path d="M0,0 C-4,-6 -5,-12 -1.2,-13 L0,-10.5 L1.2,-13 C5,-12 4,-6 0,0 Z" transform="translate(${cx},${cy}) rotate(${deg}) scale(${(r/12).toFixed(2)})" fill="${fill}" stroke="#be185d" stroke-width="1"/>`;
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.22).toFixed(1)}" fill="#be185d"/>`;
+    return s;
+  }
+
+  function drawMapleLeaf(cx, cy, sc = 1, rot = 0, fill = '#dc2626') {
+    return `<path d="M0,-14 L3,-5 L11,-9 L6,-1 L14,3 L5,5 L7,12 L1,7 L0,14 L-1,7 L-7,12 L-5,5 L-14,3 L-6,-1 L-11,-9 L-3,-5 Z" transform="translate(${cx},${cy}) rotate(${rot}) scale(${sc})" fill="${fill}" stroke="#5c0a0a" stroke-width="1.2"/>`;
+  }
+
+  function drawChrysanthemum(cx, cy, r = 18, c1 = '#f59e0b', c2 = '#fef08a') {
+    let s = '';
+    for (let i = 0; i < 12; i++) {
+      const deg = i * 30;
+      s += `<ellipse cx="0" cy="${(-r * 0.62).toFixed(1)}" rx="${(r * 0.24).toFixed(1)}" ry="${(r * 0.5).toFixed(1)}" transform="translate(${cx},${cy}) rotate(${deg})" fill="${c1}" stroke="#78350f" stroke-width="1"/>`;
+    }
+    for (let i = 0; i < 8; i++) {
+      const deg = i * 45 + 22;
+      s += `<ellipse cx="0" cy="${(-r * 0.36).toFixed(1)}" rx="${(r * 0.2).toFixed(1)}" ry="${(r * 0.34).toFixed(1)}" transform="translate(${cx},${cy}) rotate(${deg})" fill="${c2}" stroke="#92400e" stroke-width="0.8"/>`;
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.22).toFixed(1)}" fill="#b45309"/>`;
+    return s;
+  }
+
+  function drawPeony(cx, cy, r = 22, cOuter = '#dc2626', cInner = '#fca5a5') {
+    let s = '';
+    for (let i = 0; i < 7; i++) {
+      const ang = (i * 51.4) * Math.PI / 180;
+      const px = (cx + Math.cos(ang) * r * 0.45).toFixed(1);
+      const py = (cy + Math.sin(ang) * r * 0.45).toFixed(1);
+      s += `<circle cx="${px}" cy="${py}" r="${(r * 0.54).toFixed(1)}" fill="${cOuter}" stroke="#7f1d1d" stroke-width="1.3"/>`;
+    }
+    for (let i = 0; i < 5; i++) {
+      const ang = (i * 72 + 18) * Math.PI / 180;
+      const px = (cx + Math.cos(ang) * r * 0.25).toFixed(1);
+      const py = (cy + Math.sin(ang) * r * 0.25).toFixed(1);
+      s += `<circle cx="${px}" cy="${py}" r="${(r * 0.36).toFixed(1)}" fill="${cInner}" stroke="#991b1b" stroke-width="1"/>`;
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.24).toFixed(1)}" fill="#fde047" stroke="#b45309" stroke-width="1"/>`;
+    return s;
+  }
+
+  function getCardSVG(card) {
+    if (card.dummy) {
+      return `<svg viewBox="0 0 120 188" xmlns="http://www.w3.org/2000/svg">
+        <rect width="120" height="188" fill="#1e293b"/>
+        <rect x="6" y="6" width="108" height="176" rx="5" fill="none" stroke="#fb923c" stroke-width="3" stroke-dasharray="8 5"/>
+        <circle cx="60" cy="68" r="24" fill="#111827" stroke="#f97316" stroke-width="3"/>
+        <path d="M60,44 Q72,30 82,36" stroke="#fde047" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <circle cx="84" cy="36" r="5" fill="#ef4444"/><circle cx="84" cy="36" r="2.5" fill="#fef08a"/>
+        <text x="60" y="122" text-anchor="middle" fill="#fdba74" font-size="22" font-weight="900">폭탄</text>
+        <text x="60" y="146" text-anchor="middle" fill="#cbd5e1" font-size="14" font-weight="700">패스권</text>
+      </svg>`;
+    }
+
+    let bg = '#faf4e6';
+    let art = '';
+    const m = card.month;
+    const v = card.variant || 1;
+
+    switch (m) {
+      case 1: {
+        // 1월 송학 (소나무 + 학)
+        bg = '#fbf5e6';
+        if (card.type === 'gwang') {
+          art += `<rect x="4" y="4" width="112" height="72" fill="#fee2e2"/>`;
+          art += `<path d="M4,66 Q45,54 116,74 L116,96 Q50,82 4,94 Z" fill="#f59e0b" opacity="0.32"/>`;
+          art += `<circle cx="38" cy="40" r="24" fill="#d92027"/>`;
+          art += `<path d="M6,184 L22,126 L14,88 M22,126 L46,104" stroke="#292524" stroke-width="11" fill="none" stroke-linecap="round"/>`;
+          art += drawPineCluster(18, 78, 22) + drawPineCluster(46, 86, 20) + drawPineCluster(74, 96, 17);
+          // 학 (Red-crowned crane)
+          art += `
+            <path d="M64,158 L60,184 M76,158 L82,184" stroke="#18181b" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="72" cy="144" rx="24" ry="15" fill="#ffffff" stroke="#18181b" stroke-width="2.4"/>
+            <path d="M84,136 Q104,142 98,158 Q86,154 78,148 Z" fill="#18181b"/>
+            <path d="M54,140 Q46,120 56,104" stroke="#18181b" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <path d="M54,140 Q48,122 56,108" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <circle cx="57" cy="100" r="7" fill="#ffffff" stroke="#18181b" stroke-width="2"/>
+            <circle cx="56" cy="96" r="3.5" fill="#dc2626"/>
+            <polygon points="49,100 36,104 50,104" fill="#f59e0b" stroke="#18181b" stroke-width="1.2"/>
+            <circle cx="54" cy="99" r="1.4" fill="#18181b"/>`;
+          art += renderGwangStamp(false);
+        } else {
+          // 송학 띠 / 피
+          if (v === 2 && card.type === 'pi') {
+            art += `<path d="M4,150 Q60,130 116,154 L116,184 L4,184 Z" fill="#d92027" opacity="0.18"/>`;
+            art += `<path d="M114,184 L82,120 L102,76 M82,120 L48,100" stroke="#292524" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+            art += drawPineCluster(96, 68, 24) + drawPineCluster(64, 82, 22) + drawPineCluster(34, 96, 19);
+            art += `<path d="M4,24 Q60,36 116,18 L116,40 Q60,54 4,42 Z" fill="#f59e0b" opacity="0.25"/>`;
+          } else {
+            art += `<path d="M4,28 Q60,16 116,34 L116,56 Q60,40 4,52 Z" fill="#f59e0b" opacity="0.24"/>`;
+            art += `<path d="M16,184 L36,118 L24,74 M36,118 L76,94" stroke="#292524" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+            art += drawPineCluster(24, 68, 24) + drawPineCluster(60, 74, 24) + drawPineCluster(92, 90, 21) + drawPineCluster(46, 114, 18);
+          }
+          if (card.type === 'ddi') art += renderRibbonSVG('hong');
+        }
+        break;
+      }
+
+      case 2: {
+        // 2월 매조 (매화 + 꾀꼬리)
+        bg = '#fff7f5';
+        if (v === 2 && card.type === 'pi') {
+          art += `<path d="M116,170 Q72,130 22,74 M82,136 Q48,144 12,124" stroke="#292524" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+          art += drawPlumFlower(92, 134, 12, '#dc2626') + drawPlumFlower(64, 108, 13, '#f43f5e') + drawPlumFlower(36, 80, 12, '#e11d48') + drawPlumFlower(28, 126, 11, '#fb7185') + drawPlumFlower(80, 74, 10, '#e11d48');
+          art += `<path d="M4,18 Q64,34 116,14 L116,38 Q64,54 4,38 Z" fill="#fbbf24" opacity="0.24"/>`;
+        } else {
+          art += `<path d="M4,174 Q48,136 110,64 M44,132 Q80,136 114,116 M64,106 Q42,84 20,76" stroke="#292524" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+          art += drawPlumFlower(26, 152, 12, '#e11d48') + drawPlumFlower(56, 114, 13, '#dc2626') + drawPlumFlower(94, 72, 12, '#f43f5e') + drawPlumFlower(96, 120, 12, '#e11d48') + drawPlumFlower(28, 76, 11, '#fb7185') + drawPlumFlower(72, 146, 10, '#f43f5e');
+        }
+        if (card.type === 'yeol') {
+          // 고도리 꾀꼬리
+          art += `
+            <path d="M4,18 Q60,34 116,14 L116,38 Q60,54 4,38 Z" fill="#fecaca" opacity="0.45"/>
+            <g transform="translate(52,58)">
+              <path d="M12,6 L38,-10 L32,6 Z" fill="#365314" stroke="#1a2e05" stroke-width="1.8"/>
+              <ellipse cx="4" cy="4" rx="22" ry="13" fill="#84cc16" stroke="#1a2e05" stroke-width="2.2"/>
+              <path d="M-12,8 Q4,18 20,8" fill="#fef08a"/>
+              <circle cx="-16" cy="-4" r="10.5" fill="#a3e635" stroke="#1a2e05" stroke-width="2.2"/>
+              <polygon points="-25,-4 -36,-1 -24,2" fill="#f59e0b" stroke="#1a2e05" stroke-width="1.4"/>
+              <circle cx="-19" cy="-6" r="2.2" fill="#18181b"/>
+              <path d="M0,15 L-2,28 M8,15 L12,26" stroke="#451a03" stroke-width="2.4" stroke-linecap="round"/>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('hong');
+        }
+        break;
+      }
+
+      case 3: {
+        // 3월 벚꽃 (벚꽃 + 장막)
+        bg = '#fff1f5';
+        if (card.type === 'gwang') {
+          art += `<path d="M8,16 Q60,44 114,20 M38,28 L24,58 M78,32 L96,62" stroke="#3f2720" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+          art += drawSakuraFlower(24, 34, 14, '#fbcfe8') + drawSakuraFlower(54, 24, 13, '#ffffff') + drawSakuraFlower(84, 42, 14, '#f9a8d4') + drawSakuraFlower(38, 62, 13, '#ffffff') + drawSakuraFlower(68, 70, 12, '#fbcfe8');
+          // 전통 장막 (Curtain)
+          art += `
+            <rect x="6" y="102" width="108" height="82" fill="#d92027" stroke="#5c0a0a" stroke-width="2.2"/>
+            <rect x="6" y="102" width="108" height="16" fill="#1d4ed8"/>
+            <rect x="6" y="118" width="108" height="14" fill="#ffffff"/>
+            <path d="M6,102 Q33,124 60,102 Q87,124 114,102" fill="none" stroke="#fbbf24" stroke-width="3.2"/>
+            <circle cx="34" cy="154" r="14" fill="#fbbf24" stroke="#7f1d1d" stroke-width="2.2"/>
+            <circle cx="34" cy="154" r="6" fill="#b91c1c"/>
+            <circle cx="86" cy="154" r="14" fill="#fbbf24" stroke="#7f1d1d" stroke-width="2.2"/>
+            <circle cx="86" cy="154" r="6" fill="#b91c1c"/>
+            <line x1="60" y1="132" x2="60" y2="184" stroke="#7f1d1d" stroke-width="2" stroke-dasharray="4 3"/>`;
+          art += renderGwangStamp(false);
+        } else {
+          if (v === 2 && card.type === 'pi') {
+            art += `<path d="M4,154 Q60,136 116,158 L116,184 L4,184 Z" fill="#f472b6" opacity="0.22"/>`;
+            art += `<path d="M112,24 Q64,62 12,118 M68,58 L98,104" stroke="#3f2720" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+            art += drawSakuraFlower(92, 42, 15, '#fbcfe8') + drawSakuraFlower(58, 66, 16, '#ffffff') + drawSakuraFlower(26, 98, 15, '#f9a8d4') + drawSakuraFlower(88, 102, 15, '#ffffff') + drawSakuraFlower(50, 128, 14, '#fbcfe8');
+          } else {
+            art += `<path d="M8,20 Q60,54 112,26 M48,40 L26,96 M78,42 L98,94" stroke="#3f2720" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+            art += drawSakuraFlower(24, 34, 15, '#f9a8d4') + drawSakuraFlower(60, 28, 15, '#ffffff') + drawSakuraFlower(96, 38, 15, '#fbcfe8') + drawSakuraFlower(34, 82, 16, '#ffffff') + drawSakuraFlower(86, 86, 15, '#f9a8d4') + drawSakuraFlower(62, 118, 14, '#fbcfe8');
+          }
+          if (card.type === 'ddi') art += renderRibbonSVG('hong');
+        }
+        break;
+      }
+
+      case 4: {
+        // 4월 흑싸리 (등나무 + 두견새)
+        bg = '#f8f5ea';
+        const vines = (v === 2 && card.type === 'pi') ? [18, 42, 68, 96] : [22, 50, 78, 102];
+        const lens = (v === 2 && card.type === 'pi') ? [126, 92, 138, 104] : [118, 142, 98, 130];
+        if (card.type === 'yeol') {
+          art += `<path d="M4,128 Q60,108 116,132 L116,162 Q60,144 4,160 Z" fill="#dc2626" opacity="0.26"/>`;
+        } else if (v === 1) {
+          art += `<path d="M4,136 Q60,122 116,140 L116,164 Q60,148 4,162 Z" fill="#f59e0b" opacity="0.22"/>`;
+        }
+        vines.forEach((vx, idx) => {
+          const h = lens[idx];
+          art += `<path d="M${vx},4 Q${vx + (idx%2?6:-6)},${h*0.5} ${vx},${h}" stroke="#18181b" stroke-width="3.2" fill="none"/>`;
+          for (let y = 16; y < h; y += 16) {
+            const isTip = y > h - 28;
+            const cLeaf = isTip ? '#dc2626' : '#18181b';
+            art += `<ellipse cx="${vx - 7}" cy="${y}" rx="7.5" ry="4.5" transform="rotate(-18 ${vx - 7} ${y})" fill="${cLeaf}"/>`;
+            art += `<ellipse cx="${vx + 7}" cy="${y + 5}" rx="7.5" ry="4.5" transform="rotate(18 ${vx + 7} ${y + 5})" fill="${isTip ? '#ea580c' : '#27272a'}"/>`;
+          }
+        });
+        if (card.type === 'yeol') {
+          // 고도리 두견새
+          art += `
+            <g transform="translate(60,136)">
+              <path d="M-44,6 Q-12,-28 20,-4 Q4,-4 -8,8 Z" fill="#9a3412" stroke="#18181b" stroke-width="2.2"/>
+              <path d="M-2,2 Q20,-20 44,-6 Q24,10 6,10 Z" fill="#c2410c" stroke="#18181b" stroke-width="2.2"/>
+              <ellipse cx="-2" cy="8" rx="18" ry="9" fill="#fed7aa" stroke="#18181b" stroke-width="2"/>
+              <circle cx="-22" cy="4" r="7.5" fill="#7c2d12" stroke="#18181b" stroke-width="2"/>
+              <polygon points="-29,4 -39,7 -28,9" fill="#f59e0b"/>
+              <circle cx="-24" cy="3" r="1.8" fill="#fff"/>
+              <path d="M14,10 L36,22 L28,6 Z" fill="#18181b"/>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('cho');
+        }
+        break;
+      }
+
+      case 5: {
+        // 5월 난초/창포 (붓꽃 + 팔교 다리)
+        bg = '#f4faf5';
+        const drawIris = (cx, cy) => `
+          <g transform="translate(${cx},${cy})">
+            <ellipse cx="-9" cy="4" rx="7" ry="11" transform="rotate(-28 -9 4)" fill="#5b21b6" stroke="#2e1065" stroke-width="1.4"/>
+            <ellipse cx="9" cy="4" rx="7" ry="11" transform="rotate(28 9 4)" fill="#6d28d9" stroke="#2e1065" stroke-width="1.4"/>
+            <ellipse cx="0" cy="-6" rx="7" ry="12" fill="#7c3aed" stroke="#2e1065" stroke-width="1.4"/>
+            <ellipse cx="0" cy="4" rx="4" ry="7" fill="#fde047"/>
+          </g>`;
+        if (card.type === 'yeol') {
+          // 연못 물결 + 팔교 나무다리
+          art += `<rect x="4" y="128" width="112" height="56" fill="#2563eb"/>`;
+          art += `<path d="M8,144 Q32,136 56,144 T112,144 M8,162 Q32,154 56,162 T112,162 M8,176 Q32,170 56,176 T112,176" stroke="#93c5fd" stroke-width="2.4" fill="none"/>`;
+          art += `<path d="M22,184 Q28,108 18,46 M46,184 Q56,102 52,36 M84,184 Q78,108 98,54" stroke="#15803d" stroke-width="7.5" fill="none" stroke-linecap="round"/>`;
+          art += `<polygon points="4,132 76,106 86,126 4,154" fill="#b45309" stroke="#451a03" stroke-width="2.4"/>`;
+          art += `<polygon points="56,118 116,134 116,154 46,136" fill="#d97706" stroke="#451a03" stroke-width="2.4"/>`;
+          art += `<line x1="26" y1="138" x2="26" y2="170" stroke="#451a03" stroke-width="5"/><line x1="88" y1="142" x2="88" y2="174" stroke="#451a03" stroke-width="5"/>`;
+          art += drawIris(22, 46) + drawIris(58, 36) + drawIris(96, 56);
+        } else {
+          if (v === 2 && card.type === 'pi') {
+            art += `<path d="M4,18 Q60,34 116,16 L116,42 Q60,56 4,40 Z" fill="#f59e0b" opacity="0.22"/>`;
+            art += `<path d="M98,184 Q88,108 102,42 M74,184 Q66,102 68,34 M42,184 Q48,112 24,58 M20,184 Q34,132 14,96" stroke="#15803d" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+            art += drawIris(96, 48) + drawIris(64, 38) + drawIris(28, 66);
+          } else {
+            art += `<path d="M18,184 Q28,106 16,42 M46,184 Q58,104 54,32 M78,184 Q72,112 96,54 M102,184 Q92,134 108,92" stroke="#15803d" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+            art += drawIris(24, 46) + drawIris(60, 36) + drawIris(94, 62);
+          }
+          if (card.type === 'ddi') art += renderRibbonSVG('cho');
+        }
+        break;
+      }
+
+      case 6: {
+        // 6월 모란 (모란 + 나비)
+        bg = '#fff7f5';
+        // 잎사귀
+        art += `
+          <path d="M10,168 Q26,120 56,144 Q32,174 10,168 Z" fill="#14532d" stroke="#052e16" stroke-width="2"/>
+          <path d="M110,164 Q90,118 64,142 Q88,172 110,164 Z" fill="#166534" stroke="#052e16" stroke-width="2"/>
+          <path d="M48,184 L52,130 M74,184 L78,136" stroke="#14532d" stroke-width="6"/>`;
+        if (v === 2 && card.type === 'pi') {
+          art += `<path d="M4,24 Q60,40 116,22 L116,46 Q60,62 4,46 Z" fill="#f59e0b" opacity="0.24"/>`;
+          art += drawPeony(36, 134, 24, '#dc2626', '#fecdd3') + drawPeony(86, 146, 22, '#be123c', '#fda4af') + drawPeony(66, 94, 18, '#e11d48', '#ffe4e6');
+        } else {
+          art += drawPeony(44, 140, 26, '#dc2626', '#fecdd3') + drawPeony(88, 152, 21, '#b91c1c', '#fca5a5');
+        }
+        if (card.type === 'yeol') {
+          // 호랑나비 2마리
+          art += `
+            <g transform="translate(56,56) rotate(-14)">
+              <ellipse cx="-18" cy="-8" rx="18" ry="12" fill="#facc15" stroke="#18181b" stroke-width="2.4"/>
+              <ellipse cx="18" cy="-8" rx="18" ry="12" fill="#facc15" stroke="#18181b" stroke-width="2.4"/>
+              <ellipse cx="-14" cy="10" rx="13" ry="10" fill="#fb923c" stroke="#18181b" stroke-width="2.2"/>
+              <ellipse cx="14" cy="10" rx="13" ry="10" fill="#fb923c" stroke="#18181b" stroke-width="2.2"/>
+              <circle cx="-18" cy="-8" r="4" fill="#dc2626"/><circle cx="18" cy="-8" r="4" fill="#dc2626"/>
+              <rect x="-3.5" y="-16" width="7" height="34" rx="3.5" fill="#18181b"/>
+              <path d="M-2,-16 Q-8,-26 -14,-24 M2,-16 Q8,-26 14,-24" stroke="#18181b" stroke-width="1.8" fill="none"/>
+            </g>
+            <g transform="translate(92,94) rotate(18) scale(0.62)">
+              <ellipse cx="-16" cy="-6" rx="16" ry="11" fill="#38bdf8" stroke="#18181b" stroke-width="2.5"/>
+              <ellipse cx="16" cy="-6" rx="16" ry="11" fill="#38bdf8" stroke="#18181b" stroke-width="2.5"/>
+              <ellipse cx="-12" cy="9" rx="11" ry="9" fill="#0284c7" stroke="#18181b" stroke-width="2.2"/>
+              <ellipse cx="12" cy="9" rx="11" ry="9" fill="#0284c7" stroke="#18181b" stroke-width="2.2"/>
+              <rect x="-3" y="-14" width="6" height="28" rx="3" fill="#18181b"/>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('cheong');
+        }
+        break;
+      }
+
+      case 7: {
+        // 7월 홍싸리 (싸리 + 멧돼지)
+        bg = '#fff9f0';
+        const drawCloverStem = (pathD, pts) => {
+          let s = `<path d="${pathD}" stroke="#3f2720" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+          pts.forEach(([x, y, red]) => {
+            s += `<ellipse cx="${x - 6}" cy="${y}" rx="6.5" ry="4" fill="${red ? '#dc2626' : '#15803d'}" stroke="#18181b" stroke-width="0.9"/>`;
+            s += `<ellipse cx="${x + 6}" cy="${y + 4}" rx="6.5" ry="4" fill="${red ? '#ef4444' : '#166534'}" stroke="#18181b" stroke-width="0.9"/>`;
+          });
+          return s;
+        };
+        if (v === 2 && card.type === 'pi') {
+          art += drawCloverStem('M14,184 Q42,102 18,22', [[22,36,true],[28,64,false],[32,94,true],[30,124,false],[24,154,true]]);
+          art += drawCloverStem('M106,184 Q78,104 102,24', [[98,42,false],[92,72,true],[88,102,false],[90,132,true],[96,158,false]]);
+          art += `<path d="M4,18 Q60,34 116,18 L116,38 Q60,52 4,38 Z" fill="#dc2626" opacity="0.18"/>`;
+        } else {
+          art += drawCloverStem('M12,184 Q34,98 16,20', [[20,34,true],[24,62,false],[26,92,true],[24,124,false],[20,152,true]]);
+          art += drawCloverStem('M108,184 Q86,102 104,26', [[100,40,true],[96,70,false],[94,100,true],[96,130,false],[102,158,true]]);
+        }
+        if (card.type === 'yeol') {
+          // 멧돼지 (Wild boar)
+          art += `
+            <g transform="translate(60,114)">
+              <ellipse cx="4" cy="6" rx="34" ry="22" fill="#78350f" stroke="#18181b" stroke-width="2.6"/>
+              <path d="M-24,-10 Q4,-24 32,-6" stroke="#18181b" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <ellipse cx="-26" cy="4" rx="15" ry="12" fill="#5c2808" stroke="#18181b" stroke-width="2.4"/>
+              <ellipse cx="-38" cy="7" rx="5.5" ry="7" fill="#a16207" stroke="#18181b" stroke-width="2"/>
+              <path d="M-34,12 Q-42,4 -37,-2" stroke="#fef9c3" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+              <circle cx="-28" cy="1" r="2.3" fill="#fff"/><circle cx="-28" cy="1" r="1.1" fill="#18181b"/>
+              <path d="M-16,24 L-18,40 M-4,26 L-4,40 M18,24 L18,40 M28,22 L32,38" stroke="#18181b" stroke-width="5.5" stroke-linecap="round"/>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('cho');
+        }
+        break;
+      }
+
+      case 8: {
+        // 8월 공산 (붉은 하늘 + 검은 산 + 보름달 / 기러기)
+        bg = '#d92027';
+        art += `<rect x="4" y="4" width="112" height="118" fill="#d92027"/>`;
+        if (card.type === 'pi' && v === 2) {
+          art += `<path d="M4,42 Q60,26 116,44 L116,66 Q60,50 4,64 Z" fill="#f59e0b" opacity="0.32"/>`;
+          art += `<path d="M-8,186 Q60,72 128,186 Z" fill="#18181b"/>`;
+          art += `<path d="M18,162 Q60,118 102,162" stroke="#3f3f46" stroke-width="2.5" fill="none" stroke-dasharray="6 5"/>`;
+        } else {
+          art += `<path d="M-8,186 Q60,84 128,186 Z" fill="#18181b"/>`;
+          art += `<path d="M22,166 Q60,126 98,166" stroke="#3f3f46" stroke-width="2.5" fill="none" stroke-dasharray="6 5"/>`;
+        }
+        if (card.type === 'gwang') {
+          art += `<circle cx="46" cy="54" r="32" fill="#fffbeb" stroke="#fde68a" stroke-width="2.6"/>`;
+          art += renderGwangStamp(false);
+        } else if (card.type === 'yeol') {
+          // 고도리 기러기 3마리
+          [[34,36],[78,56],[42,82]].forEach(([gx, gy]) => {
+            art += `
+              <g transform="translate(${gx},${gy})">
+                <path d="M-20,4 Q-6,-14 0,-2 Q8,-14 20,4 Q8,-2 0,4 Q-8,-2 -20,4 Z" fill="#18181b" stroke="#ffffff" stroke-width="1.6"/>
+              </g>`;
+          });
+        }
+        break;
+      }
+
+      case 9: {
+        // 9월 국진 (국화 + 壽 술잔)
+        bg = '#fffdf2';
+        art += `
+          <path d="M14,184 Q34,142 60,156 M104,184 Q84,142 60,156" stroke="#14532d" stroke-width="6" fill="none"/>
+          <ellipse cx="22" cy="148" rx="14" ry="8" transform="rotate(-24 22 148)" fill="#166534" stroke="#052e16" stroke-width="1.6"/>
+          <ellipse cx="98" cy="150" rx="14" ry="8" transform="rotate(24 98 150)" fill="#166534" stroke="#052e16" stroke-width="1.6"/>`;
+        if (v === 2 && card.type === 'pi') {
+          art += drawChrysanthemum(34, 142, 22, '#dc2626', '#fca5a5') + drawChrysanthemum(88, 136, 22, '#eab308', '#fef08a') + drawChrysanthemum(60, 100, 20, '#f59e0b', '#fef9c3');
+        } else {
+          art += drawChrysanthemum(34, 146, 23, '#eab308', '#fef08a') + drawChrysanthemum(88, 142, 22, '#dc2626', '#fca5a5') + drawChrysanthemum(60, 168, 19, '#f59e0b', '#fef9c3');
+        }
+        if (card.type === 'yeol') {
+          // 9월 국진 壽 술잔
+          art += `
+            <g transform="translate(60,58)">
+              <path d="M-38,-6 Q0,42 38,-6 Z" fill="#b91c1c" stroke="#fbbf24" stroke-width="2.8"/>
+              <ellipse cx="0" cy="-6" rx="38" ry="13" fill="#dc2626" stroke="#fbbf24" stroke-width="2.8"/>
+              <ellipse cx="0" cy="-6" rx="31" ry="9" fill="#991b1b" stroke="#fde68a" stroke-width="1.2"/>
+              <rect x="-12" y="18" width="24" height="8" rx="2" fill="#991b1b" stroke="#fbbf24" stroke-width="2"/>
+              <text x="0" y="0" text-anchor="middle" fill="#fef08a" font-size="18" font-weight="900" font-family="'Noto Serif KR', serif">壽</text>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('cheong');
+        }
+        break;
+      }
+
+      case 10: {
+        // 10월 단풍 (단풍 + 사슴)
+        bg = '#fff7ec';
+        art += `<path d="M6,14 Q58,38 114,18 M42,26 L22,64 M82,28 L100,66" stroke="#3f2720" stroke-width="6.5" fill="none" stroke-linecap="round"/>`;
+        if (v === 2 && card.type === 'pi') {
+          art += `<path d="M4,132 Q60,114 116,136 L116,162 Q60,144 4,160 Z" fill="#fb923c" opacity="0.22"/>`;
+          art += drawMapleLeaf(26, 36, 1.35, -18, '#dc2626') + drawMapleLeaf(66, 28, 1.3, 12, '#ea580c') + drawMapleLeaf(96, 48, 1.3, 24, '#b91c1c') + drawMapleLeaf(44, 78, 1.4, -10, '#f59e0b') + drawMapleLeaf(86, 98, 1.3, 18, '#dc2626');
+        } else {
+          art += drawMapleLeaf(26, 34, 1.3, -15, '#dc2626') + drawMapleLeaf(62, 26, 1.25, 10, '#ea580c') + drawMapleLeaf(96, 40, 1.3, 22, '#dc2626') + drawMapleLeaf(40, 66, 1.2, 8, '#f59e0b') + drawMapleLeaf(86, 74, 1.25, -18, '#b91c1c');
+        }
+        if (card.type === 'yeol') {
+          // 사슴 (Deer looking back)
+          art += `
+            <g transform="translate(64,132)">
+              <path d="M-20,16 L-24,48 M-8,18 L-10,48 M16,18 L18,48 M26,16 L32,46" stroke="#78350f" stroke-width="5.5" stroke-linecap="round"/>
+              <ellipse cx="4" cy="8" rx="28" ry="16" fill="#c27832" stroke="#451a03" stroke-width="2.4"/>
+              <circle cx="-4" cy="4" r="2.6" fill="#fef3c7"/><circle cx="8" cy="2" r="2.6" fill="#fef3c7"/><circle cx="16" cy="8" r="2.4" fill="#fef3c7"/><circle cx="2" cy="12" r="2.4" fill="#fef3c7"/>
+              <path d="M-18,0 Q-26,-20 -18,-36" stroke="#c27832" stroke-width="11" fill="none" stroke-linecap="round"/>
+              <ellipse cx="-14" cy="-38" rx="11" ry="7.5" fill="#c27832" stroke="#451a03" stroke-width="2.2"/>
+              <circle cx="-10" cy="-39" r="1.8" fill="#18181b"/>
+              <path d="M-18,-45 L-26,-62 M-22,-54 L-15,-58 M-12,-45 L-4,-60 M-8,-53 L-1,-54" stroke="#451a03" stroke-width="2.4" stroke-linecap="round"/>
+            </g>`;
+        } else if (card.type === 'ddi') {
+          art += renderRibbonSVG('cheong');
+        }
+        break;
+      }
+
+      case 11: {
+        // 11월 오동 (봉황 광 / 오동 쌍피 / 피)
+        bg = card.doublePi ? '#fef08a' : '#fff8e1';
+        if (card.doublePi) {
+          // 11월 오동 쌍피 — 눈에 확 띄는 전통 황금·적색 오동 쌍피
+          art += `<rect x="4" y="4" width="112" height="180" fill="#fde047"/>`;
+          art += `<path d="M4,4 L116,4 L116,74 Q60,52 4,74 Z" fill="#dc2626"/>`;
+          art += `<circle cx="60" cy="46" r="24" fill="#fef08a" stroke="#7f1d1d" stroke-width="2.8"/>`;
+          art += `<text x="60" y="54" text-anchor="middle" fill="#b91c1c" font-size="20" font-weight="900" font-family="'Noto Serif KR', serif">쌍피</text>`;
+        }
+        // 오동 잎 (검은 큰 잎 3장)
+        art += `
+          <g fill="#18181b" stroke="#09090b" stroke-width="2">
+            <path d="M60,184 L60,118"/>
+            <path d="M60,126 Q28,108 10,144 Q24,182 60,174 Z"/>
+            <path d="M60,126 Q92,108 110,144 Q96,182 60,174 Z"/>
+            <path d="M60,104 Q34,116 38,154 Q60,164 82,154 Q86,116 60,104 Z"/>
+          </g>
+          <path d="M60,120 L60,156 M60,142 L28,150 M60,142 L92,150" stroke="#fbbf24" stroke-width="1.6" opacity="0.65"/>`;
+        if (card.type === 'gwang') {
+          // 11월 봉황 (Phoenix)
+          art += `
+            <g transform="translate(56,64)">
+              <path d="M-44,6 Q-14,-34 10,-6 Q-12,0 -26,14 Z" fill="#f59e0b" stroke="#7f1d1d" stroke-width="2.2"/>
+              <path d="M44,6 Q14,-34 -10,-6 Q12,0 26,14 Z" fill="#f59e0b" stroke="#7f1d1d" stroke-width="2.2"/>
+              <path d="M-36,12 Q-12,-14 0,4 Q12,-14 36,12 Q16,22 0,14 Q-16,22 -36,12 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
+              <path d="M-12,14 Q-20,34 -8,44 M0,16 Q0,38 0,48 M12,14 Q20,34 8,44" stroke="#15803d" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <circle cx="0" cy="-8" r="10" fill="#dc2626" stroke="#fde047" stroke-width="2"/>
+              <circle cx="0" cy="-10" r="2.2" fill="#fff"/>
+              <polygon points="-4,-2 4,-2 0,6" fill="#fde047"/>
+            </g>`;
+          art += renderGwangStamp(false);
+        } else if (!card.doublePi) {
+          // 11월 피 — 오동 꽃대
+          const shift = v === 2 ? 10 : -8;
+          art += `
+            <path d="M${60+shift},110 L${60+shift},34 M${34},118 L${30},56 M${86},118 L${90},56" stroke="#18181b" stroke-width="3.5" stroke-linecap="round"/>`;
+          [[60+shift,42],[60+shift,60],[60+shift,78],[31,64],[32,82],[89,64],[88,82]].forEach(([fx, fy]) => {
+            art += `<circle cx="${fx}" cy="${fy}" r="7.5" fill="${v === 2 ? '#b91c1c' : '#581c87'}" stroke="#18181b" stroke-width="1.6"/>`;
+          });
+        }
+        break;
+      }
+
+      case 12: {
+        // 12월 비 (비광 / 제비 / 비단 / 비쌍피)
+        bg = '#e2e8f0';
+        if (card.doublePi) {
+          // 12월 비쌍피 — 번개와 태극북
+          bg = '#18181b';
+          art += `<rect x="4" y="4" width="112" height="180" fill="#18181b"/>`;
+          art += `<path d="M4,4 L116,4 L116,64 Q80,48 60,64 Q36,48 4,62 Z" fill="#991b1b"/>`;
+          art += `<polygon points="74,16 36,92 60,92 42,162 88,78 64,78" fill="#fde047" stroke="#f59e0b" stroke-width="2"/>`;
+          art += `<circle cx="30" cy="136" r="17" fill="#dc2626" stroke="#fde047" stroke-width="2.4"/>`;
+          art += `<path d="M30,124 A12,12 0 0,1 30,148 A6,6 0 0,1 30,136 A6,6 0 0,0 30,124 Z" fill="#1d4ed8"/>`;
+          art += `<rect x="52" y="138" width="56" height="32" rx="6" fill="#dc2626" stroke="#fde047" stroke-width="2.4"/>`;
+          art += `<text x="80" y="161" text-anchor="middle" fill="#fef08a" font-size="18" font-weight="900" font-family="'Noto Serif KR', serif">쌍피</text>`;
+        } else {
+          // 빗줄기 + 버드나무 가지
+          for (let rx = 14; rx <= 112; rx += 16) {
+            art += `<line x1="${rx}" y1="4" x2="${rx - 14}" y2="184" stroke="#475569" stroke-width="1.5" opacity="0.48"/>`;
+          }
+          art += `<path d="M8,6 Q20,56 12,118 M24,6 Q34,48 26,96 M106,6 Q96,52 104,108" stroke="#15803d" stroke-width="3.2" fill="none"/>`;
+          for (let y = 20; y <= 96; y += 18) {
+            art += `<ellipse cx="14" cy="${y}" rx="3.2" ry="7.5" transform="rotate(14 14 ${y})" fill="#166534"/>`;
+            art += `<ellipse cx="102" cy="${y + 4}" rx="3.2" ry="7.5" transform="rotate(-14 102 ${y + 4})" fill="#166534"/>`;
+          }
+          if (card.type === 'gwang') {
+            // 12월 비광 (우산 쓴 선비 + 개울)
+            art += `<path d="M4,154 Q60,138 116,158 L116,184 L4,184 Z" fill="#1e3a8a"/>`;
+            art += `<path d="M18,168 Q60,158 102,168" stroke="#93c5fd" stroke-width="2.4" fill="none"/>`;
+            // 붉은 전통 우산
+            art += `
+              <path d="M22,82 Q60,34 98,82 Z" fill="#dc2626" stroke="#18181b" stroke-width="2.6"/>
+              <path d="M42,82 Q60,44 78,82" fill="none" stroke="#18181b" stroke-width="2"/>
+              <line x1="60" y1="44" x2="60" y2="124" stroke="#292524" stroke-width="3.6"/>
+              <circle cx="60" cy="94" r="9.5" fill="#fde68a" stroke="#18181b" stroke-width="2"/>
+              <path d="M42,106 L78,106 L84,154 L36,154 Z" fill="#1d4ed8" stroke="#18181b" stroke-width="2.4"/>
+              <path d="M52,106 L60,126 L68,106" fill="#ffffff"/>
+              <ellipse cx="94" cy="146" rx="9" ry="6" fill="#16a34a" stroke="#052e16" stroke-width="1.6"/>`;
+            art += renderGwangStamp(true);
+          } else if (card.type === 'yeol') {
+            // 제비 (Swallow)
+            art += `
+              <path d="M4,142 Q60,126 116,146 L116,184 L4,184 Z" fill="#dc2626" opacity="0.24"/>
+              <g transform="translate(60,92)">
+                <path d="M-42,-10 Q-12,-38 18,-12 L44,-24 L26,4 L42,26 L12,10 Q-12,24 -42,-10 Z" fill="#1e1b4b" stroke="#ffffff" stroke-width="2.2"/>
+                <ellipse cx="-14" cy="-2" rx="14" ry="7" fill="#ffffff"/>
+                <circle cx="-26" cy="-6" r="2.2" fill="#dc2626"/>
+              </g>`;
+          } else if (card.type === 'ddi') {
+            art += renderRibbonSVG('rain');
+          }
+        }
+        break;
+      }
+    }
+
+    // 전통 화투 특유의 내부 먹선 테두리 추가
+    return `<svg viewBox="0 0 120 188" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="188" fill="${bg}"/>${art}<rect x="3.5" y="3.5" width="113" height="181" rx="3" fill="none" stroke="#18181b" stroke-width="2.4"/></svg>`;
+  }
+
+  function getTypeBadgeInfo(card) {
+    if (card.dummy) return { text: '폭탄', bg: '#ff5722', fg: '#fff' };
+    if (card.type === 'gwang') return { text: card.rainGwang ? '비광' : '광', bg: '#c62828', fg: '#ffe082' };
+    if (card.type === 'yeol') {
+      if (card.godori) return { text: '고', bg: '#2e7d32', fg: '#fff' };
+      if (card.gukjin) return { text: '국진', bg: '#f57c00', fg: '#fff' };
+      return { text: '열', bg: '#00695c', fg: '#fff' };
+    }
+    if (card.type === 'ddi') {
+      if (card.ribbon === 'hong') return { text: '홍', bg: '#d32f2f', fg: '#fff' };
+      if (card.ribbon === 'cheong') return { text: '청', bg: '#1565c0', fg: '#fff' };
+      if (card.ribbon === 'cho') return { text: '초', bg: '#ef6c00', fg: '#fff' };
+      return { text: '띠', bg: '#6d4c41', fg: '#fff' };
+    }
+    if (card.doublePi) return { text: '쌍피', bg: '#fbc02d', fg: '#3e2723' };
+    return { text: '피', bg: '#455a64', fg: '#eceff1' };
+  }
+
+  function createCardElement(card, extraClass = '') {
+    const el = document.createElement('div');
+    el.className = `hwatu-card ${extraClass}`;
+    el.innerHTML = getCardSVG(card);
+    if (!card.dummy) {
+      const mBadge = document.createElement('span');
+      mBadge.className = 'card-badge';
+      mBadge.textContent = `${card.month}월`;
+      el.appendChild(mBadge);
+    }
+    const tb = getTypeBadgeInfo(card);
+    const tBadge = document.createElement('span');
+    tBadge.className = 'card-type-badge';
+    tBadge.style.background = tb.bg;
+    tBadge.style.color = tb.fg;
+    tBadge.textContent = tb.text;
+    el.appendChild(tBadge);
+    el.title = card.name || '폭탄 패스권';
+    return el;
+  }
+
+  let ws = null;
+  let roomState = null;
+  let showHints = true;
+  let lastPromptKey = '';
+  let lastRoundResultKey = '';
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
+  }
+
+  function showCallout(text, subtext = '', color = '#ffd54f') {
+    const layer = document.getElementById('callout-layer');
+    const div = document.createElement('div');
+    div.className = 'callout-anim flex flex-col items-center justify-center px-8 py-4 rounded-2xl bg-black/80 border-2 shadow-2xl';
+    div.style.borderColor = color;
+    div.innerHTML = `<div class="serif-kr text-4xl sm:text-5xl font-black tracking-wider drop-shadow-lg" style="color:${color}">${text}</div>${subtext ? `<div class="text-xs sm:text-sm font-bold text-white/90 mt-1">${subtext}</div>` : ''}`;
+    layer.innerHTML = '';
+    layer.appendChild(div);
+    setTimeout(() => { if (layer.contains(div)) layer.removeChild(div); }, 1500);
+  }
+
+  function openModal(html) {
+    document.getElementById('modal-box').innerHTML = html;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+  }
+  function closeModal() {
+    document.getElementById('modal-backdrop').classList.add('hidden');
+  }
+
+  function send(payload) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(payload));
+  }
+
+  function connectWS() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${location.host}`);
+    ws.onopen = () => {
+      document.getElementById('conn-badge').textContent = '서버 연결됨';
+      document.getElementById('conn-badge').className = 'text-emerald-300 font-bold';
+    };
+    ws.onclose = () => {
+      document.getElementById('conn-badge').textContent = '연결 끊김';
+      document.getElementById('conn-badge').className = 'text-rose-400 font-bold';
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'error_msg') { showToast(msg.text); return; }
+      if (msg.type === 'toast') { showToast(msg.text); return; }
+      if (msg.type === 'sfx') { sfx.play(msg.kind); return; }
+      if (msg.type === 'callout') { showCallout(msg.text, msg.subtext, msg.color); return; }
+      if (msg.type === 'kicked') {
+        roomState = null;
+        showScreen('home');
+        showToast('방에서 내보내졌습니다.');
+        return;
+      }
+      if (msg.type === 'room_state') {
+        roomState = msg;
+        renderRoom();
+      }
+    };
+  }
+
+  function showScreen(name) {
+    document.getElementById('screen-home').classList.toggle('hidden', name !== 'home');
+    document.getElementById('screen-lobby').classList.toggle('hidden', name !== 'lobby');
+    const g = document.getElementById('screen-game');
+    if (name === 'game') { g.classList.remove('hidden'); g.classList.add('flex'); }
+    else { g.classList.add('hidden'); g.classList.remove('flex'); }
+  }
+
+  function renderCapturedGroup(containerEl, score) {
+    containerEl.innerHTML = '';
+    const groups = [
+      { label: '광', count: score.gwangCount, pts: score.gwangScore, cards: score.gwangs, accent: 'text-amber-300' },
+      { label: '열', count: score.yeolCount, pts: score.yeolScore, cards: score.yeols, accent: 'text-emerald-300' },
+      { label: '띠', count: score.ddiCount, pts: score.ddiScore, cards: score.ddis, accent: 'text-sky-300' },
+      { label: '피', count: score.piCount, pts: score.piScore, cards: score.pis, accent: 'text-rose-200' },
+    ];
+    groups.forEach(g => {
+      const box = document.createElement('div');
+      box.className = 'bg-black/30 rounded-lg px-1.5 py-1 border border-white/10 min-w-0 flex flex-col gap-0.5';
+      box.innerHTML = `<div class="flex items-center justify-between text-[10px] leading-none"><span class="font-bold ${g.accent}">${g.label} <span class="text-white/75 font-normal">${g.count}장</span></span>${g.pts > 0 ? `<span class="px-1 bg-amber-500/25 text-amber-300 rounded font-bold">+${g.pts}</span>` : ''}</div>`;
+      const row = document.createElement('div');
+      row.className = 'flex items-center -space-x-3 sm:-space-x-2.5 overflow-x-auto thin-scroll min-h-[38px] sm:min-h-[52px] pl-0.5';
+      g.cards.forEach(c => row.appendChild(createCardElement(c, 'mini-card')));
+      box.appendChild(row);
+      containerEl.appendChild(box);
+    });
+  }
+
+  function renderRoom() {
+    const r = roomState;
+    if (!r) return;
+    document.getElementById('room-label').textContent = `방 ${r.roomCode} · 제 ${r.round}판`;
+
+    const nagariEl = document.getElementById('nagari-badge');
+    if (r.nagariMult > 1) { nagariEl.textContent = `나가리 x${r.nagariMult}`; nagariEl.classList.remove('hidden'); }
+    else nagariEl.classList.add('hidden');
+
+    if (r.phase === 'lobby') {
+      showScreen('lobby');
+      document.getElementById('lobby-code').textContent = r.roomCode;
+      const isHost = r.myId === r.hostId;
+      document.getElementById('lobby-host-controls').classList.toggle('hidden', !isHost);
+      document.getElementById('lobby-guest-msg').classList.toggle('hidden', isHost);
+
+      const listEl = document.getElementById('lobby-players');
+      listEl.innerHTML = '';
+      r.roster.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-black/35 px-3 py-2 rounded-xl border border-white/10 text-xs';
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-amber-300">${idx + 1}번</span>
+            <span class="font-bold text-white">${p.name}</span>
+            ${p.id === r.hostId ? '<span class="px-1.5 py-0.2 bg-amber-500 text-emerald-950 rounded text-[10px] font-black">방장</span>' : ''}
+            ${p.isAI ? '<span class="px-1.5 py-0.2 bg-emerald-800 text-emerald-200 rounded text-[10px] font-bold">AI</span>' : ''}
+          </div>
+          ${isHost && p.id !== r.hostId ? `<button data-kick="${p.id}" class="text-rose-300 hover:text-rose-200 font-bold">제외</button>` : ''}
+        `;
+        listEl.appendChild(row);
+      });
+      listEl.querySelectorAll('[data-kick]').forEach(btn => {
+        btn.addEventListener('click', () => send({ type: 'remove_player', targetId: btn.dataset.kick }));
+      });
+      return;
+    }
+
+    showScreen('game');
+    const gameEl = document.getElementById('screen-game');
+    gameEl.classList.toggle('hide-hints', !showHints);
+
+    // Resting bar
+    const restingBar = document.getElementById('resting-bar');
+    if (r.restingPlayers.length > 0) {
+      restingBar.classList.remove('hidden');
+      const pills = r.restingPlayers.map(rp => `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/40 border border-white/15"><span class="font-bold text-amber-200">${rp.name}</span><span class="font-mono text-emerald-200">₩${rp.money.toLocaleString()}</span></span>`).join('');
+      restingBar.innerHTML = `<div class="flex items-center gap-2 flex-wrap"><span class="text-amber-300 font-bold">☕ 쉬는 중:</span>${pills}</div>${r.lastGwangPalgiInfo ? `<span class="text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-400/40">${r.lastGwangPalgiInfo}</span>` : ''}`;
+    } else {
+      restingBar.classList.add('hidden');
+    }
+
+    // Identify me (if resting, show first active player at bottom as spectator)
+    const me = r.activePlayers.find(p => p.id === r.myId) || r.activePlayers[0];
+    const opponents = r.activePlayers.filter(p => p.id !== me.id);
+    const turnPlayer = r.activePlayers[r.turnIdx];
+
+    // Opponents
+    const oppArea = document.getElementById('opponents-area');
+    oppArea.className = opponents.length === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5 shrink-0' : 'grid grid-cols-1 gap-1.5 shrink-0';
+    oppArea.innerHTML = '';
+    opponents.forEach(opp => {
+      const isTurn = turnPlayer && turnPlayer.id === opp.id && r.phase === 'playing';
+      const panel = document.createElement('div');
+      panel.className = `panel-glass rounded-xl px-2.5 py-1.5 flex flex-col gap-1 ${isTurn ? 'border-2 border-amber-400' : 'gold-border'}`;
+      const top = document.createElement('div');
+      top.className = 'flex items-center justify-between gap-2 flex-wrap';
+      top.innerHTML = `<div class="flex items-center gap-1.5 flex-wrap"><div class="w-2.5 h-2.5 rounded-full ${isTurn ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'bg-emerald-500/30'}"></div><span class="font-bold text-xs text-amber-100">${opp.name}</span><span class="text-[11px] font-mono text-amber-300/90 bg-black/35 px-1.5 py-0.5 rounded">₩${opp.money.toLocaleString()}</span><span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-amber-400/40 text-amber-300 font-black text-xs">${opp.score.total + opp.goCount}점</span>${opp.goCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">${opp.goCount}고</span>` : ''}</div>`;
+      const backs = document.createElement('div');
+      backs.className = 'flex items-center -space-x-2 overflow-x-auto max-w-[45%]';
+      for (let i = 0; i < opp.handCount; i++) {
+        const b = document.createElement('div'); b.className = 'hwatu-card hwatu-back opp-card'; backs.appendChild(b);
+      }
+      top.appendChild(backs);
+      panel.appendChild(top);
+      const cap = document.createElement('div'); cap.className = 'grid grid-cols-4 gap-1 text-[10px]';
+      renderCapturedGroup(cap, opp.score);
+      panel.appendChild(cap);
+      oppArea.appendChild(panel);
+    });
+
+    // Center
+    document.getElementById('status-banner').textContent = r.statusText || '게임 진행 중';
+    document.getElementById('deck-count').textContent = `${r.deckCount}장`;
+    document.getElementById('deck-pile').style.opacity = r.deckCount > 0 ? '1' : '0.25';
+
+    const flipSlot = document.getElementById('flip-slot');
+    const flipWrap = document.getElementById('flip-card-wrap');
+    if (r.flipCard) {
+      flipWrap.innerHTML = '';
+      flipWrap.appendChild(createCardElement(r.flipCard, 'floor-card'));
+      flipSlot.classList.remove('hidden'); flipSlot.classList.add('flex');
+    } else {
+      flipSlot.classList.add('hidden'); flipSlot.classList.remove('flex');
+    }
+
+    const floorEl = document.getElementById('floor-area');
+    floorEl.innerHTML = '';
+    const floorGroups = {};
+    r.floor.forEach(c => { (floorGroups[c.month] = floorGroups[c.month] || []).push(c); });
+    Object.keys(floorGroups).map(Number).sort((a,b) => a-b).forEach(m => {
+      const stack = document.createElement('div');
+      stack.className = 'floor-stack'; stack.dataset.month = m;
+      floorGroups[m].forEach((c, idx) => {
+        const el = createCardElement(c, 'floor-card');
+        if (idx > 0) { el.style.marginLeft = '-26px'; el.style.marginTop = `${idx * 4}px`; }
+        stack.appendChild(el);
+      });
+      floorEl.appendChild(stack);
+    });
+
+    // Bottom Me
+    const isMyTurn = turnPlayer && turnPlayer.id === r.myId && me.id === r.myId && !r.busy && r.phase === 'playing';
+    document.getElementById('player-name').textContent = me.id === r.myId ? `${me.name} (나)` : `${me.name} (관전)`;
+    document.getElementById('player-money').textContent = `₩${me.money.toLocaleString()}`;
+    document.getElementById('player-score-pill').textContent = `${me.score.total + me.goCount}점`;
+    document.getElementById('player-turn-dot').className = isMyTurn ? 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]' : 'w-2.5 h-2.5 rounded-full bg-emerald-500/30';
+
+    const goEl = document.getElementById('player-go-badge');
+    if (me.goCount > 0) { goEl.textContent = `${me.goCount}고`; goEl.classList.remove('hidden'); } else goEl.classList.add('hidden');
+    const shEl = document.getElementById('player-shake-badge');
+    if (me.shakeCount > 0) { shEl.textContent = `x${Math.pow(2, me.shakeCount)}`; shEl.classList.remove('hidden'); } else shEl.classList.add('hidden');
+
+    const gukBtn = document.getElementById('btn-gukjin-toggle');
+    if (me.id === r.myId && me.score.hasGukjin) {
+      gukBtn.classList.remove('hidden');
+      gukBtn.textContent = me.gukjinAsPi ? '국진: 쌍피' : '국진: 열끗';
+    } else gukBtn.classList.add('hidden');
+
+    const comboWrap = document.getElementById('player-combo-tags');
+    comboWrap.innerHTML = '';
+    me.score.combos.forEach(c => {
+      const s = document.createElement('span');
+      s.className = 'px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-200 font-bold';
+      s.textContent = c;
+      comboWrap.appendChild(s);
+    });
+
+    renderCapturedGroup(document.getElementById('player-captured'), me.score);
+
+    const pHandEl = document.getElementById('player-hand');
+    pHandEl.innerHTML = '';
+    if (me.hand) {
+      const floorMonths = new Set(r.floor.map(c => c.month));
+      const counts = {};
+      me.hand.forEach(c => { if (!c.dummy) counts[c.month] = (counts[c.month] || 0) + 1; });
+      me.hand.slice().sort((a,b) => (a.month||99) - (b.month||99)).forEach(c => {
+        const isMatch = !c.dummy && floorMonths.has(c.month);
+        const isBomb = !c.dummy && counts[c.month] === 3 && floorMonths.has(c.month);
+        const el = createCardElement(c, `hand-card ${isBomb ? 'bomb-ready' : (isMatch ? 'matchable' : '')} ${isMyTurn ? '' : 'disabled'}`);
+        if (isMyTurn) {
+          el.addEventListener('click', () => { sfx.ensure(); send({ type: 'play_card', cardId: c.id }); });
+        }
+        pHandEl.appendChild(el);
+      });
+    } else {
+      for (let i = 0; i < me.handCount; i++) {
+        const b = document.createElement('div'); b.className = 'hwatu-card hwatu-back hand-card disabled'; pHandEl.appendChild(b);
+      }
+    }
+
+    // Handle Pending Prompt
+    if (r.pendingPrompt) {
+      const key = JSON.stringify(r.pendingPrompt);
+      if (key !== lastPromptKey) {
+        lastPromptKey = key;
+        showPromptModal(r.pendingPrompt);
+      }
+    } else {
+      lastPromptKey = '';
+    }
+
+    // Handle Round Result
+    if (r.phase === 'round_over' && r.roundResult) {
+      const rKey = `${r.round}_${r.roundResult.type}`;
+      if (rKey !== lastRoundResultKey) {
+        lastRoundResultKey = rKey;
+        showRoundResultModal(r.roundResult, r.myId === r.hostId);
+      }
+    } else {
+      lastRoundResultKey = '';
+    }
+  }
+
+  function showPromptModal(p) {
+    if (p.kind === 'pick_floor') {
+      openModal(`<h3 class="serif-kr text-lg font-black text-amber-300 text-center mb-1">먹을 패를 선택하세요</h3><p class="text-xs text-emerald-200/80 text-center mb-4">${p.month}월 바닥 패가 2장 있습니다.</p><div id="pick-options" class="flex items-center justify-center gap-5"></div>`);
+      const wrap = document.getElementById('pick-options');
+      p.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'flex flex-col items-center gap-2 p-3 rounded-xl bg-black/35 hover:bg-amber-500/20 border border-amber-400/40 transition';
+        const ce = createCardElement(opt, 'hand-card'); ce.classList.remove('disabled'); btn.appendChild(ce);
+        const lbl = document.createElement('span'); lbl.className = 'text-xs font-bold text-amber-100'; lbl.textContent = opt.name; btn.appendChild(lbl);
+        btn.addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: opt.id }); });
+        wrap.appendChild(btn);
+      });
+    } else if (p.kind === 'shake') {
+      openModal(`<h3 class="serif-kr text-xl font-black text-amber-300 text-center mb-2">흔들기 기회!</h3><p class="text-sm text-center text-emerald-100 mb-5">${p.month}월 (${MONTH_NAMES[p.month]}) 패가 3장 있습니다.<br/>흔들기를 선언하면 승리 시 점수가 <b>2배</b>가 됩니다!</p><div class="flex gap-3"><button id="b-sh-y" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-emerald-950 font-black text-sm">흔들기 (x2)</button><button id="b-sh-n" class="flex-1 py-2.5 rounded-xl bg-emerald-900 border border-white/20 text-white font-bold text-sm">그냥 내기</button></div>`);
+      document.getElementById('b-sh-y').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: true }); });
+      document.getElementById('b-sh-n').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: false }); });
+    } else if (p.kind === 'go_stop') {
+      openModal(`<div class="text-center"><div class="inline-block px-3 py-0.5 rounded-full bg-amber-500/25 text-amber-300 text-xs font-bold mb-2">${p.targetScore}점 이상 달성!</div><h3 class="serif-kr text-2xl font-black text-amber-200 mb-3">고? 스톱?</h3><div class="bg-black/35 rounded-xl p-3 mb-4 text-xs space-y-1.5 text-left"><div class="flex justify-between"><span>현재 기본 점수</span><span class="font-bold">${p.baseScore}점 (+${p.goes}고)</span></div><div class="flex justify-between text-sm border-t border-white/15 pt-1.5"><span class="font-bold text-amber-200">스톱 시 총 획득</span><span class="font-black text-amber-300">₩${p.totalMoneyWon.toLocaleString()}</span></div></div><div class="flex gap-3"><button id="b-go" class="flex-1 py-3 rounded-xl bg-rose-600 text-white font-black text-lg">고 (${p.goes + 1}고)</button><button id="b-stop" class="flex-1 py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-lg">스톱!</button></div></div>`);
+      document.getElementById('b-go').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: 'go' }); });
+      document.getElementById('b-stop').addEventListener('click', () => { closeModal(); send({ type: 'prompt_response', value: 'stop' }); });
+    }
+  }
+
+  function showRoundResultModal(res, isHost) {
+    if (res.type === 'nagari') {
+      openModal(`<div class="text-center"><h2 class="serif-kr text-2xl font-black text-sky-300 mb-2">나가리 (무승부)</h2><p class="text-sm text-emerald-100 mb-4">다음 판은 점수 <b>${res.nagariMult}배</b>로 진행됩니다!</p>${isHost ? `<button id="b-next-rnd" class="w-full py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-base">다음 판 시작</button>` : `<p class="text-xs text-amber-200/80">방장이 다음 판을 시작하기를 기다리는 중...</p>`}</div>`);
+    } else {
+      const rows = res.loserBreakdowns.map(lb => `<div class="flex justify-between text-xs bg-black/25 px-2.5 py-1.5 rounded-lg"><span><b class="text-rose-200">${lb.name}</b> <span class="text-[10px] text-amber-200/75">${lb.reasons.join('×') || '기본'}</span></span><span class="font-mono font-bold text-rose-400">-₩${lb.actual.toLocaleString()}</span></div>`).join('');
+      openModal(`<div class="text-center"><h2 class="serif-kr text-3xl font-black text-amber-200 mb-3">${res.winnerName}님 승리!</h2><div class="bg-black/40 rounded-xl p-3.5 text-xs space-y-2 text-left mb-4"><div class="flex justify-between"><span>기본 + 고</span><span class="font-bold">${res.wScore.total}점 + ${res.goes}고</span></div>${rows}<div class="flex justify-between border-t border-white/15 pt-2 text-sm"><span class="font-black text-amber-200">총 획득</span><span class="font-mono font-black text-emerald-300">+₩${res.totalMoneyWon.toLocaleString()}</span></div></div>${isHost ? `<button id="b-next-rnd" class="w-full py-3 rounded-xl bg-amber-500 text-emerald-950 font-black text-base">다음 판 시작</button>` : `<p class="text-xs text-amber-200/80">방장이 다음 판을 시작하기를 기다리는 중...</p>`}</div>`);
+    }
+    const btn = document.getElementById('b-next-rnd');
+    if (btn) btn.addEventListener('click', () => { closeModal(); send({ type: 'next_round' }); });
+  }
+
+  document.getElementById('btn-create-room').addEventListener('click', () => {
+    sfx.ensure();
+    send({ type: 'create_room', name: document.getElementById('inp-nickname').value });
+  });
+  document.getElementById('btn-join-room').addEventListener('click', () => {
+    sfx.ensure();
+    send({ type: 'join_room', name: document.getElementById('inp-nickname').value, roomCode: document.getElementById('inp-room-code').value });
+  });
+  document.getElementById('btn-add-ai').addEventListener('click', () => send({ type: 'add_ai' }));
+  document.getElementById('btn-start-match').addEventListener('click', () => send({ type: 'start_match' }));
+  document.getElementById('btn-gukjin-toggle').addEventListener('click', () => send({ type: 'toggle_gukjin' }));
+  document.getElementById('btn-hints').addEventListener('click', (e) => {
+    showHints = !showHints;
+    e.currentTarget.textContent = `패 힌트: ${showHints ? 'ON' : 'OFF'}`;
+    if (roomState) renderRoom();
+  });
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '🔇 음소거' : '🔊 소리';
+  });
+  document.getElementById('btn-rules').addEventListener('click', () => {
+    openModal(`<div class="flex justify-between mb-3 border-b border-amber-400/30 pb-2"><h3 class="serif-kr text-xl font-black text-amber-300">맞고 · 고스톱 족보</h3><button id="b-cl-r" class="text-lg font-bold px-2">✕</button></div><div class="text-xs space-y-2 text-emerald-100 leading-relaxed"><p><b>목표 점수</b>: 2인 맞고 7점↑ / 3~5인 고스톱 3점↑</p><p><b>광</b>: 비삼광 2점 / 삼광 3점 / 사광 4점 / 오광 15점</p><p><b>열끗</b>: 5장부터 1점 / 고도리(2·4·8월 새) +5점</p><p><b>띠</b>: 5장부터 1점 / 홍·청·초단 각 +3점</p><p><b>피</b>: 10장부터 1점 (쌍피 2장)</p><p><b>4~5인 로테이션</b>: 매 판 3명이 치고 쉬는 사람은 광팔기 진행</p></div><button id="b-ok-r" class="mt-4 w-full py-2.5 rounded-xl bg-amber-500 text-emerald-950 font-black text-sm">확인</button>`);
+    document.getElementById('b-cl-r').addEventListener('click', closeModal);
+    document.getElementById('b-ok-r').addEventListener('click', closeModal);
+  });
+
+  window.addEventListener('load', connectWS);
+})();
+</script>
+</body>
+</html>
